@@ -9,10 +9,12 @@
 Ejecuta desde `source_code`:
 
 ```bash
-~/.platformio/penv/bin/pio run
+./tools/gate.sh
 ```
 
-Si `pio` está en el `PATH`, `pio run` es equivalente. El gate exige compilación limpia; no hay suite de unit tests.
+El script usa `pio` del `PATH` o `~/.platformio/penv/bin/pio`. Exige compilación limpia; no hay suite de unit tests.
+
+El **arquitecto no ejecuta el gate**: lo ejecutan `/phase` (implementer) y `/review` (reviewer). Si el usuario pide expresamente una comprobación de baseline, el arquitecto puede usar `./tools/gate.sh`.
 
 ## Verificación
 

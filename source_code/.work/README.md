@@ -28,10 +28,12 @@ Este proyecto usa la convención global de OpenCode para documentar features, bu
 ## Gate del proyecto
 
 ```bash
-~/.platformio/penv/bin/pio run
+./tools/gate.sh
 ```
 
 Tests rápidos: no hay suite de unit tests; la evidencia es compilación + banco/pista/log.
+
+El arquitecto no ejecuta el gate; lo ejecutan `/phase` y `/review`, salvo petición explícita del usuario.
 
 ## Tiers
 
