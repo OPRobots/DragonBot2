@@ -1,3 +1,16 @@
+---
+id: odometry
+title: Odometría fiable (DragonBot2)
+type: feature
+status: active
+created: 2026-10-15
+updated: 2026-11-20
+owners: [robotaleh]
+related: [pid_tuning]
+adr: [ADR-0001, ADR-0002, ADR-0004]
+summary: Fusión encoder+gyro con EKF y calibración de geometría para pose fiable.
+---
+
 # ROADMAP — Odometría fiable (DragonBot2)
 
 > Estado: **documento vivo**. Marcar `[x]` a medida que se completen las tareas.

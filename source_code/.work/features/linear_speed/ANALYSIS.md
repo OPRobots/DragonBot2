@@ -1,7 +1,7 @@
 # Control de velocidad lineal — Análisis en profundidad y plan de mejora
 
 > Proyecto: **DragonBot2** (siguelíneas tipo Robotracer, All Japan Robotracer 2027)
-> Estado: **borrador de análisis** (a mover a `.features/linear_speed/` en modo build)
+> Estado: **borrador de análisis** (movido a `.work/features/linear_speed/` en la migración)
 > Fecha: 2026-10-16
 > Autor: análisis asistido a partir de código, logs de pista y datasheets.
 
@@ -187,7 +187,7 @@ A 2000 mm/s el contaje por ms ya es razonable; el límite real es el rizado mec�
 - `src/sys_tick.c` — scheduler de slots a 1 kHz.
 - `src/odometry.c`, `include/odometry.h` — EKF 6 estados (incluye `v`).
 - `include/sram.h`, `src/sram.c` — esquema y volcado de logs (añadir `SRAM_TYPE_LINEAR_TUNE`).
-- `.features/pid_tuning/ROADMAP.md` — antecedentes del tuning de velocidad/línea.
+- `.work/features/pid_tuning/ROADMAP.md` — antecedentes del tuning de velocidad/línea.
 
 ---
 

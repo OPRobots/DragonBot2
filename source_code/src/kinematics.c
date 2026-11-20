@@ -3,7 +3,7 @@
 /*
  * Conjunto de KPI por estrategia. Los KPI_LINEAR/KPI_ANGULAR son comunes; los de
  * línea (KPI_LINE_SENSORS) están escalados desde la referencia de SPEED_EXPLORE
- * (kp=0.005, kd=0.03 a 2000 mm/s) por la regla ∝ 1/v (ver .features/pid_tuning).
+ * (kp=0.005, kd=0.03 a 2000 mm/s) por la regla ∝ 1/v (ver .work/features/pid_tuning/ROADMAP.md).
  */
 #define KPI_SET(line_kp, line_ki, line_kd)                                  \
   {                                                                         \

@@ -1,3 +1,16 @@
+---
+id: pid_tuning
+title: Tuning del control (DragonBot2)
+type: feature
+status: active
+created: 2026-10-16
+updated: 2026-11-20
+owners: [robotaleh]
+related: [odometry]
+adr: []
+summary: Ajuste de velocidad lineal y posición de línea por estrategia.
+---
+
 # ROADMAP — Tuning del control (velocidad lineal + posición de línea) — DragonBot2
 
 > Estado: **documento vivo**. Marcar `[x]` a medida que se completen las tareas.
@@ -7,7 +20,7 @@
 > Se divide en **Parte A — control de velocidad lineal** (prerequisito) y **Parte B — control de
 > posición sobre la línea**.
 >
-> Ver también: `.features/odometry/ROADMAP.md` (estimación de pose, usada aquí como sensor de
+> Ver también: `.work/features/odometry/ROADMAP.md` (estimación de pose, usada aquí como sensor de
 > diagnóstico).
 
 > **Decisiones cerradas (D1–D5):**
