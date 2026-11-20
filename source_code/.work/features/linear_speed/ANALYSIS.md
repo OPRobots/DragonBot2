@@ -64,7 +64,7 @@
 
 ## 2. Hallazgos cuantitativos (de los logs)
 
-Fuentes: `linear_speed_control_fine_tuning_straight.txt` (3 arranques limpios), `..._racing.txt`, `line_control_fine_tunning_SPEED_FAST_*.txt`, `line_control_kp-*`.
+Fuentes: `../pid_tuning/evidence/linear_speed_control_fine_tuning_straight.txt` (3 arranques limpios), `../pid_tuning/evidence/linear_speed_control_fine_tuning_racing.txt`, `../pid_tuning/evidence/line_control_fine_tunning_SPEED_FAST_*.txt`, `../pid_tuning/evidence/line_control_kp-*`.
 
 | Métrica | Valor | Comentario |
 |---|---|---|
