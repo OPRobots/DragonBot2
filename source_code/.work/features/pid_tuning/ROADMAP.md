@@ -7,7 +7,7 @@ created: 2026-10-16
 updated: 2026-11-20
 owners: [robotaleh]
 related: [odometry]
-adr: []
+adr: [ADR-0001, ADR-0002]
 summary: Ajuste de velocidad lineal y posición de línea por estrategia.
 ---
 
