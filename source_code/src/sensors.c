@@ -334,10 +334,10 @@ void sensors_calibration(bool force) {
           set_info_led(INFO_LED_4, sensor_ok);
           break;
         case 2:
-          set_info_led(INFO_LED_D, sensor_ok);
+          set_info_led(INFO_LED_E, sensor_ok);
           break;
         case 3:
-          set_info_led(INFO_LED_E, sensor_ok);
+          set_info_led(INFO_LED_D, sensor_ok);
           break;
       }
     }
