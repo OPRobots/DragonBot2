@@ -1,5 +1,18 @@
 #include "robotracer.h"
 
+static enum robotracer_phase current_phase = RT_IDLE;
+
+static bool last_mark_sensor_right = false;
+static bool last_mark_sensor_left = false;
+
+static void robotracer_set_phase(enum robotracer_phase phase) {
+  current_phase = phase;
+}
+
+static enum robotracer_phase robotracer_get_phase(void) {
+  return current_phase;
+}
+
 void robotracer_start(void) {
   uint32_t start_ms = get_clock_ticks();
   uint16_t elapsed_ms = 5;
@@ -23,14 +36,56 @@ void robotracer_start(void) {
   reset_encoders();
   odometry_reset();
 
-  // TODO: start "disimulado"
-  set_target_linear_speed(500);
-  while (get_encoder_avg_millimeters() < 100) {
-  }
-
-  set_target_linear_speed(get_kinematics().linear_speed);
+  robotracer_set_phase(RT_STARTING);
 }
 
 void robotracer_loop(void) {
-  // TODO: primera de inicio > reset_encodrers & odometry
+  switch (robotracer_get_phase()) {
+    case RT_STARTING:
+      set_target_linear_speed(500);
+      while (get_encoder_avg_millimeters() < 100) {
+        if (!last_mark_sensor_right && is_mark_sensor_right()) {
+          // TODO: start_map
+          robotracer_set_phase(RT_EXPLORE);
+          set_target_linear_speed(get_kinematics().linear_speed);
+          return;
+        }
+      }
+
+      set_target_linear_speed(get_kinematics().linear_speed);
+      robotracer_set_phase(RT_STARTED);
+      break;
+    case RT_STARTED:
+      if (!last_mark_sensor_right && is_mark_sensor_right()) {
+        // TODO: start_map
+        robotracer_set_phase(RT_EXPLORE);
+      }
+      break;
+    case RT_EXPLORE:
+      // TODO: robotracer_map
+      if (!last_mark_sensor_right && is_mark_sensor_right()) {
+        // TODO: close map
+        robotracer_set_phase(RT_ENDING);
+      }
+      break;
+    case RT_ENDING: {
+      uint32_t ending_mm = get_encoder_avg_millimeters();
+      set_target_linear_speed(500);
+      while (get_encoder_avg_millimeters() - ending_mm < 250) {
+      }
+      force_target_linear_speed(0);
+      robotracer_set_phase(RT_ENDED);
+    } break;
+    case RT_ENDED:
+      delay(500);
+      set_target_fan_speed(0, 0);
+      // TODO: process map
+      set_race_started(false);
+      break;
+    default:
+      // None
+      break;
+  }
+  last_mark_sensor_left = is_mark_sensor_left();
+  last_mark_sensor_right = is_mark_sensor_right();
 }

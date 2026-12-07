@@ -6,8 +6,16 @@
 #include "odometry.h"
 #include "setup.h"
 
-void robotracer_start(void);
+enum robotracer_phase {
+  RT_IDLE,
+  RT_STARTING,
+  RT_STARTED,
+  RT_EXPLORE,
+  RT_ENDING,
+  RT_ENDED,
+};
 
+void robotracer_start(void);
 void robotracer_loop(void);
 
 #endif

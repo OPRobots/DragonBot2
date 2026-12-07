@@ -405,8 +405,13 @@ float get_ideal_angular_speed(void) {
 }
 
 void set_target_fan_speed(int32_t fan_speed, int32_t ms) {
-  target_fan_speed = fan_speed; // percentage_to_fan_pwm(fan_speed);
-  fan_speed_accel = (fan_speed - ideal_fan_speed) * CONTROL_FREQUENCY_HZ / ms;
+  if (ms > 0) {
+    target_fan_speed = fan_speed; // percentage_to_fan_pwm(fan_speed);
+    fan_speed_accel = (fan_speed - ideal_fan_speed) * CONTROL_FREQUENCY_HZ / ms;
+  } else {
+    target_fan_speed = fan_speed;
+    ideal_fan_speed = fan_speed;
+  }
 }
 
 int32_t get_ideal_fan_speed(void) {

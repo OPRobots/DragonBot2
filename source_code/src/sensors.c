@@ -29,6 +29,7 @@ static int8_t sensor_first_line_index = -1;
 static int8_t sensor_last_line_index = -1;
 static int8_t sensor_reference_index = -1;
 static bool is_crossing_intersection = false;
+static int32_t crossing_intersection_avg_mm = 0;
 
 uint8_t *get_adc1_channels(void) {
   return adc1_channels;
@@ -489,6 +490,9 @@ void line_sensors_update_position(void) {
 
   if (sensors_unfiltered_line_count >= 8 && sensors_unfiltered_line_count < get_line_sensor_count() / 2) {
     // TODO: disable mark detection
+    if (!is_crossing_intersection) {
+      crossing_intersection_avg_mm = get_encoder_avg_millimeters();
+    }
     is_crossing_intersection = true;
     line_last_position = get_clock_ticks();
     return;
@@ -559,9 +563,60 @@ void mark_sensors_update_readings(uint8_t index, uint16_t value) {
   mark_sensors_raw[index] = value;
 }
 
+static bool mark_sensor_left = false;
+static uint8_t mark_sensor_left_count = 0;
+static bool mark_sensor_right = false;
+static uint8_t mark_sensor_right_count = 0;
+
+void mark_sensors_update_status(void) {
+  if (get_encoder_avg_millimeters() - crossing_intersection_avg_mm < 125) {
+    mark_sensor_left = false;
+    mark_sensor_right = false;
+    return;
+  }
+
+  bool current_mark_left = get_mark_sensor_calibrated(0) >= mark_sensors_thr[0] || get_mark_sensor_calibrated(1) >= mark_sensors_thr[1];
+  if (mark_sensor_left) {
+    if (!current_mark_left) {
+      mark_sensor_left_count++;
+    }
+    if (mark_sensor_left_count >= 5) {
+      mark_sensor_left = false;
+      mark_sensor_left_count = 0;
+    }
+  } else {
+    if (current_mark_left) {
+      mark_sensor_left_count++;
+    }
+    if (mark_sensor_left_count >= 5) {
+      mark_sensor_left = true;
+      mark_sensor_left_count = 0;
+    }
+  }
+
+  bool current_mark_right = get_mark_sensor_calibrated(2) >= mark_sensors_thr[2] || get_mark_sensor_calibrated(3) >= mark_sensors_thr[3];
+  if (mark_sensor_right) {
+    if (!current_mark_right) {
+      mark_sensor_right_count++;
+    }
+    if (mark_sensor_right_count >= 5) {
+      mark_sensor_right = false;
+      mark_sensor_right_count = 0;
+    }
+  } else {
+    if (current_mark_right) {
+      mark_sensor_right_count++;
+    }
+    if (mark_sensor_right_count >= 5) {
+      mark_sensor_right = true;
+      mark_sensor_right_count = 0;
+    }
+  }
+}
+
 bool is_mark_sensor_left(void) {
-  return mark_sensors_raw[0] >= mark_sensors_thr[0] || mark_sensors_raw[1] >= mark_sensors_thr[1];
+  return mark_sensor_left;
 }
 bool is_mark_sensor_right(void) {
-  return mark_sensors_raw[2] >= mark_sensors_thr[2] || mark_sensors_raw[3] >= mark_sensors_thr[3];
+  return mark_sensor_right;
 }

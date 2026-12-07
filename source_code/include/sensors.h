@@ -55,5 +55,6 @@ void line_sensors_update_position(void);
 void line_sensors_reset_position(void);
 
 void mark_sensors_update_readings(uint8_t index, uint16_t value);
+void mark_sensors_update_status(void);
 
 #endif
