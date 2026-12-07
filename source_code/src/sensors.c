@@ -31,10 +31,17 @@ static int8_t sensor_reference_index = -1;
 static bool is_crossing_intersection = false;
 static int32_t crossing_intersection_avg_mm = 0;
 
-// Mitad del rango calibrado: el END real queda en ~0,57 del rango (ver DEBUG.md).
-static int16_t mark_sensor_thr(int16_t min, int16_t max) {
-  return min + ((max - min) / 2);
-}
+#define MARK_SENSOR_DEBOUNCE_CYCLES 2
+#define MARK_SENSOR_HOLDOFF_MM 50
+
+static volatile uint32_t mark_sensor_left_edges = 0;
+static volatile uint32_t mark_sensor_right_edges = 0;
+static volatile bool mark_sensor_left = false;
+static volatile bool mark_sensor_right = false;
+static volatile uint8_t mark_sensor_left_debounce = 0;
+static volatile uint8_t mark_sensor_right_debounce = 0;
+static volatile int32_t last_mark_sensor_left_mm = -MARK_SENSOR_HOLDOFF_MM;
+static volatile int32_t last_mark_sensor_right_mm = -MARK_SENSOR_HOLDOFF_MM;
 
 uint8_t *get_adc1_channels(void) {
   return adc1_channels;
@@ -343,7 +350,7 @@ void sensors_calibration(bool force) {
         sensor_ok = false;
         mark_calibration_ok = false;
       }
-      mark_sensors_thr[sensor] = mark_sensor_thr(mark_sensors_min[sensor], mark_sensors_max[sensor]);
+      mark_sensors_thr[sensor] = mark_sensors_min[sensor] + ((mark_sensors_max[sensor] - mark_sensors_min[sensor]) / 2);
 
       switch (sensor) {
         case 0:
@@ -367,6 +374,7 @@ void sensors_calibration(bool force) {
 
     eeprom_set_data(DATA_INDEX_MARK_SENSORS_MAX, mark_sensors_max, MARK_SENSORS_DATA_LENGTH);
     eeprom_set_data(DATA_INDEX_MARK_SENSORS_MIM, mark_sensors_min, MARK_SENSORS_DATA_LENGTH);
+    eeprom_set_data(DATA_INDEX_MARK_SENSORS_THR, mark_sensors_thr, MARK_SENSORS_DATA_LENGTH);
 
     if (line_calibration_ok && mark_calibration_ok) {
       set_RGB_color(0, 100, 0);
@@ -407,9 +415,8 @@ void sensors_load_eeprom(void) {
   for (uint16_t i = DATA_INDEX_MARK_SENSORS_MIM; i < DATA_INDEX_MARK_SENSORS_MIM + MARK_SENSOR_COUNT; i++) {
     mark_sensors_min[i - DATA_INDEX_MARK_SENSORS_MIM] = eeprom_data[i];
   }
-  for (uint8_t sensor = 0; sensor < MARK_SENSOR_COUNT; sensor++) {
-    // Se recalcula desde min/max: el EEPROM puede tener el thr de una fórmula antigua.
-    mark_sensors_thr[sensor] = mark_sensor_thr(mark_sensors_min[sensor], mark_sensors_max[sensor]);
+  for (uint16_t i = DATA_INDEX_MARK_SENSORS_THR; i < DATA_INDEX_MARK_SENSORS_THR + MARK_SENSOR_COUNT; i++) {
+    mark_sensors_thr[i - DATA_INDEX_MARK_SENSORS_THR] = eeprom_data[i];
   }
   sensors_print_calibration();
 }
@@ -580,18 +587,6 @@ void line_sensors_reset_position(void) {
 void mark_sensors_update_readings(uint8_t index, uint16_t value) {
   mark_sensors_raw[index] = value;
 }
-
-#define MARK_SENSOR_DEBOUNCE_CYCLES 2
-#define MARK_SENSOR_HOLDOFF_MM 50
-
-static volatile uint32_t mark_sensor_left_edges = 0;
-static volatile uint32_t mark_sensor_right_edges = 0;
-static volatile bool mark_sensor_left = false;
-static volatile bool mark_sensor_right = false;
-static volatile uint8_t mark_sensor_left_debounce = 0;
-static volatile uint8_t mark_sensor_right_debounce = 0;
-static volatile int32_t last_mark_sensor_left_mm = -MARK_SENSOR_HOLDOFF_MM;
-static volatile int32_t last_mark_sensor_right_mm = -MARK_SENSOR_HOLDOFF_MM;
 
 void mark_sensors_reset_status(void) {
   mark_sensor_left_edges = 0;

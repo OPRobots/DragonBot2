@@ -1,7 +1,7 @@
 #include "eeprom.h"
 
 /* Los índices deben caber dentro del buffer. Si falla, revisar DATA_INDEX_*. */
-typedef char eeprom_static_assert_index_fits[(DATA_INDEX_MARK_SENSORS_MIM + MARK_SENSORS_DATA_LENGTH <= DATA_LENGTH) ? 1 : -1];
+typedef char eeprom_static_assert_index_fits[(DATA_INDEX_MARK_SENSORS_THR + MARK_SENSORS_DATA_LENGTH <= DATA_LENGTH) ? 1 : -1];
 
 static int16_t eeprom_data[DATA_LENGTH];
 

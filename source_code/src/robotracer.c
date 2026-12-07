@@ -118,7 +118,7 @@ void robotracer_loop(void) {
     case RT_ENDED:
       delay(500);
       set_target_fan_speed(0, 0);
-      // TODO: process map
+      // robotracer_map_process();
       set_race_started(false);
       break;
     default:
