@@ -2,9 +2,19 @@
 
 static volatile enum robotracer_phase current_phase = RT_IDLE;
 
+static uint32_t last_mark_left_edges = 0;
 static uint32_t last_mark_right_edges = 0;
 
 static int32_t last_robotracer_map_mm = 0;
+
+static bool robotracer_mark_left_rising(void) {
+  uint32_t edges = get_mark_sensor_left_edges();
+  if (edges == last_mark_left_edges) {
+    return false;
+  }
+  last_mark_left_edges = edges;
+  return true;
+}
 
 static bool robotracer_mark_right_rising(void) {
   uint32_t edges = get_mark_sensor_right_edges();
@@ -24,27 +34,29 @@ static enum robotracer_phase robotracer_get_phase(void) {
 }
 
 static void robotracer_start_map(void) {
+  set_RGB_color(0, 0, 100);
   // reset all odometry and whatnot
   // start first sector
-  set_RGB_color(0, 100, 0);
 }
 
 static void robotracer_end_map(void) {
+  set_RGB_color(0, 0, 100);
   // close last sector
-
-  set_RGB_color(100, 0, 0);
 }
 
 static void robotracer_map(void) {
   if (get_encoder_avg_millimeters() - last_robotracer_map_mm >= RT_MAP_STEP_MM) {
 
-    // if (is_mark_sensor_left()) {
-    //   set_RGB_color(100, 0, 0);
-    // } else {
-    //   set_RGB_color(0, 0, 0);
-    // }
+    if (!is_mark_sensor_right()) {
+      if (is_mark_sensor_left()) {
+        set_RGB_color(100, 0, 0);
 
-    // TODO: map
+        // TODO: map
+
+      } else {
+        set_RGB_color(0, 0, 0);
+      }
+    }
     last_robotracer_map_mm = get_encoder_avg_millimeters();
   }
 }

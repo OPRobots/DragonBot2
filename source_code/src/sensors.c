@@ -512,14 +512,16 @@ void line_sensors_update_position(void) {
   if (is_race_started()) {
     if (sensors_unfiltered_line_count >= 8 && sensors_unfiltered_line_count < get_line_sensor_count() / 2) {
       if (!is_crossing_intersection) {
-        crossing_intersection_avg_mm = get_encoder_avg_millimeters();
+        crossing_intersection_avg_mm = get_encoder_avg_millimeters() + 20;
       }
       is_crossing_intersection = true;
       line_last_position = get_clock_ticks();
+      set_RGB_color(100, 100, 100);
       return;
     } else if (is_crossing_intersection) {
       is_crossing_intersection = false;
       sensor_reference_index = sensor_middle_unfiltered_first_index - 1;
+      set_RGB_color(0, 0, 0);
     }
   } else {
     is_crossing_intersection = false;
@@ -599,13 +601,16 @@ void mark_sensors_reset_status(void) {
   last_mark_sensor_right_mm = -MARK_SENSOR_HOLDOFF_MM;
 }
 
+uint32_t get_mark_sensor_left_edges(void) {
+  return mark_sensor_left_edges;
+}
+
 uint32_t get_mark_sensor_right_edges(void) {
   return mark_sensor_right_edges;
 }
 
 void mark_sensors_update_status(void) {
-  if (abs(get_encoder_avg_millimeters() - crossing_intersection_avg_mm) < 125 && crossing_intersection_avg_mm != 0) {
-    set_RGB_color_while(0, 0, 100, 500);
+  if (get_encoder_avg_millimeters() >= crossing_intersection_avg_mm && get_encoder_avg_millimeters() - crossing_intersection_avg_mm < 125 && crossing_intersection_avg_mm != 0) {
     mark_sensor_left = false;
     mark_sensor_right = false;
     mark_sensor_left_debounce = 0;
