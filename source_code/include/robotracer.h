@@ -6,6 +6,8 @@
 #include "odometry.h"
 #include "setup.h"
 
+#define RT_MAP_STEP_MM 5
+
 enum robotracer_phase {
   RT_IDLE,
   RT_STARTING,

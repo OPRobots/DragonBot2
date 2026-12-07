@@ -5,12 +5,40 @@ static enum robotracer_phase current_phase = RT_IDLE;
 static bool last_mark_sensor_right = false;
 static bool last_mark_sensor_left = false;
 
+static int32_t last_robotracer_map_mm = 0;
+
 static void robotracer_set_phase(enum robotracer_phase phase) {
   current_phase = phase;
 }
 
 static enum robotracer_phase robotracer_get_phase(void) {
   return current_phase;
+}
+
+static void robotracer_start_map(void) {
+  // reset all odometry and whatnot
+  // start first sector
+  set_RGB_color(0, 100, 0);
+}
+
+static void robotracer_end_map(void) {
+  // close last sector
+
+  set_RGB_color(100, 0, 0);
+}
+
+static void robotracer_map(void) {
+  if (get_encoder_avg_millimeters() - last_robotracer_map_mm >= RT_MAP_STEP_MM) {
+
+    // if (is_mark_sensor_left()) {
+    //   set_RGB_color(100, 0, 0);
+    // } else {
+    //   set_RGB_color(0, 0, 0);
+    // }
+
+    // TODO: map
+    last_robotracer_map_mm = get_encoder_avg_millimeters();
+  }
 }
 
 void robotracer_start(void) {
@@ -45,9 +73,12 @@ void robotracer_loop(void) {
       set_target_linear_speed(500);
       while (get_encoder_avg_millimeters() < 100) {
         if (!last_mark_sensor_right && is_mark_sensor_right()) {
-          // TODO: start_map
+          robotracer_start_map();
           robotracer_set_phase(RT_EXPLORE);
           set_target_linear_speed(get_kinematics().linear_speed);
+
+          last_mark_sensor_left = is_mark_sensor_left();
+          last_mark_sensor_right = is_mark_sensor_right();
           return;
         }
       }
@@ -57,16 +88,19 @@ void robotracer_loop(void) {
       break;
     case RT_STARTED:
       if (!last_mark_sensor_right && is_mark_sensor_right()) {
-        // TODO: start_map
+        robotracer_start_map();
         robotracer_set_phase(RT_EXPLORE);
       }
       break;
     case RT_EXPLORE:
-      // TODO: robotracer_map
       if (!last_mark_sensor_right && is_mark_sensor_right()) {
-        // TODO: close map
+        robotracer_end_map();
         robotracer_set_phase(RT_ENDING);
+        last_mark_sensor_left = is_mark_sensor_left();
+        last_mark_sensor_right = is_mark_sensor_right();
+        return;
       }
+      robotracer_map();
       break;
     case RT_ENDING: {
       uint32_t ending_mm = get_encoder_avg_millimeters();

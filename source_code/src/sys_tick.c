@@ -19,6 +19,7 @@ void sys_tick_handler(void) {
     case SYS_TICK_SLOT_CLOCK_BUTTONS:
       clock_tick();
       check_buttons();
+      check_leds_while();
       break;
     case SYS_TICK_SLOT_ENCODERS_LINE:
       update_encoder_readings();
