@@ -124,31 +124,30 @@ typedef struct __attribute__((packed)) {
 } yaw_step_debug_log_t;
 
 /**
- * Log comodín. Renombrar field1..field4 y LOG_MACROARRAY_LABELS al usarlo.
- * Si se añaden o quitan campos, actualizar LOG_MACROARRAY_FIELDS, el struct
- * anónimo y las etiquetas; los static_assert de sram.c validan el tamaño.
- * Evitar nombres reservados por otros logs: pos_x, pos_y, angle,
- * ideal_linear_speed, pwm_left, pwm_right, etc.
+ * Log comodín. Si se añaden o quitan campos, actualizar
+ * LOG_MACROARRAY_FIELDS, el struct anónimo y las etiquetas; los static_assert
+ * de sram.c validan el tamaño. Evitar nombres reservados por otros logs:
+ * pos_x, pos_y, angle, ideal_linear_speed, pwm_left, pwm_right, etc.
  *
- * Ejemplo:
- *   log_macroarray_t log = {
- *       .field1 = 123,
- *       .field2 = -45,
- *       .field3 = 500,
- *       .field4 = 480,
- *   };
- *   sram_log(SRAM_TYPE_LOG_MACROARRAY, &log, sizeof(log));
+ * Uso actual: captura de marcas en carrera (raw, umbrales 2/3, flags, fase, mm y batería).
  */
-#define LOG_MACROARRAY_FIELDS 4
-#define LOG_MACROARRAY_LABELS {"field1", "field2", "field3", "field4"}
+#define LOG_MACROARRAY_FIELDS 11
+#define LOG_MACROARRAY_LABELS {"mark0", "mark1", "mark2", "mark3", "mark_left", "mark_right", "phase", "mm", "battery_mv", "thr2", "thr3"}
 typedef struct __attribute__((packed)) {
   uint32_t timestamp_ms;
   union {
     struct {
-      int32_t field1;
-      int32_t field2;
-      int32_t field3;
-      int32_t field4;
+      int32_t mark0;
+      int32_t mark1;
+      int32_t mark2;
+      int32_t mark3;
+      int32_t mark_left;
+      int32_t mark_right;
+      int32_t phase;
+      int32_t mm;
+      int32_t battery_mv;
+      int32_t thr2;
+      int32_t thr3;
     };
     int32_t field[LOG_MACROARRAY_FIELDS];
   };

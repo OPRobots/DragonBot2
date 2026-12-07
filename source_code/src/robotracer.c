@@ -1,11 +1,19 @@
 #include "robotracer.h"
 
-static enum robotracer_phase current_phase = RT_IDLE;
+static volatile enum robotracer_phase current_phase = RT_IDLE;
 
-static bool last_mark_sensor_right = false;
-static bool last_mark_sensor_left = false;
+static uint32_t last_mark_right_edges = 0;
 
 static int32_t last_robotracer_map_mm = 0;
+
+static bool robotracer_mark_right_rising(void) {
+  uint32_t edges = get_mark_sensor_right_edges();
+  if (edges == last_mark_right_edges) {
+    return false;
+  }
+  last_mark_right_edges = edges;
+  return true;
+}
 
 static void robotracer_set_phase(enum robotracer_phase phase) {
   current_phase = phase;
@@ -61,6 +69,8 @@ void robotracer_start(void) {
   set_RGB_color(0, 0, 0);
   delay(100);
 
+  mark_sensors_reset_status();
+  last_mark_right_edges = get_mark_sensor_right_edges();
   reset_encoders();
   odometry_reset();
 
@@ -72,13 +82,10 @@ void robotracer_loop(void) {
     case RT_STARTING:
       set_target_linear_speed(500);
       while (get_encoder_avg_millimeters() < 100) {
-        if (!last_mark_sensor_right && is_mark_sensor_right()) {
+        if (robotracer_mark_right_rising()) {
           robotracer_start_map();
           robotracer_set_phase(RT_EXPLORE);
           set_target_linear_speed(get_kinematics().linear_speed);
-
-          last_mark_sensor_left = is_mark_sensor_left();
-          last_mark_sensor_right = is_mark_sensor_right();
           return;
         }
       }
@@ -87,17 +94,15 @@ void robotracer_loop(void) {
       robotracer_set_phase(RT_STARTED);
       break;
     case RT_STARTED:
-      if (!last_mark_sensor_right && is_mark_sensor_right()) {
+      if (robotracer_mark_right_rising()) {
         robotracer_start_map();
         robotracer_set_phase(RT_EXPLORE);
       }
       break;
     case RT_EXPLORE:
-      if (!last_mark_sensor_right && is_mark_sensor_right()) {
+      if (robotracer_mark_right_rising()) {
         robotracer_end_map();
         robotracer_set_phase(RT_ENDING);
-        last_mark_sensor_left = is_mark_sensor_left();
-        last_mark_sensor_right = is_mark_sensor_right();
         return;
       }
       robotracer_map();
@@ -120,6 +125,30 @@ void robotracer_loop(void) {
       // None
       break;
   }
-  last_mark_sensor_left = is_mark_sensor_left();
-  last_mark_sensor_right = is_mark_sensor_right();
+}
+
+void robotracer_log_mark_sample(void) {
+  static uint8_t divider = 0;
+  if (current_phase == RT_IDLE || !is_race_started()) {
+    return;
+  }
+  if (++divider < 2) {
+    return;
+  }
+  divider = 0;
+
+  // 500 Hz: 51 B/registro (48 de payload + 3 de cabecera) en 512 KB dan ~20,5 s; la marca de 19 mm a 2000 mm/s dura 9,5 ms (~5 muestras).
+  log_macroarray_t log = {0};
+  log.field[0] = get_mark_sensor_raw(0);
+  log.field[1] = get_mark_sensor_raw(1);
+  log.field[2] = get_mark_sensor_raw(2);
+  log.field[3] = get_mark_sensor_raw(3);
+  log.field[4] = is_mark_sensor_left();
+  log.field[5] = is_mark_sensor_right();
+  log.field[6] = current_phase;
+  log.field[7] = get_encoder_avg_millimeters();
+  log.field[8] = (int32_t)(get_battery_voltage() * 1000.0f);
+  log.field[9] = get_mark_sensor_thr(2);
+  log.field[10] = get_mark_sensor_thr(3);
+  sram_log(SRAM_TYPE_LOG_MACROARRAY, &log, sizeof(log));
 }

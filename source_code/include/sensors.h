@@ -41,9 +41,12 @@ int32_t get_line_sensor_position(void);
 
 uint8_t get_mark_sensor_count(void);
 uint16_t get_mark_sensor_raw(uint8_t index);
+int16_t get_mark_sensor_thr(uint8_t index);
 uint16_t get_mark_sensor_calibrated(uint8_t index);
 bool is_mark_sensor_left(void);
 bool is_mark_sensor_right(void);
+uint32_t get_mark_sensor_right_edges(void);
+void mark_sensors_reset_status(void);
 
 void sensors_calibration(bool force);
 

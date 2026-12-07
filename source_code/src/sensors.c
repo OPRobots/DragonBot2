@@ -31,6 +31,11 @@ static int8_t sensor_reference_index = -1;
 static bool is_crossing_intersection = false;
 static int32_t crossing_intersection_avg_mm = 0;
 
+// Mitad del rango calibrado: el END real queda en ~0,57 del rango (ver DEBUG.md).
+static int16_t mark_sensor_thr(int16_t min, int16_t max) {
+  return min + ((max - min) / 2);
+}
+
 uint8_t *get_adc1_channels(void) {
   return adc1_channels;
 }
@@ -123,6 +128,14 @@ uint8_t get_mark_sensor_count(void) {
 uint16_t get_mark_sensor_raw(uint8_t index) {
   if (index < MARK_SENSOR_COUNT) {
     return mark_sensors_raw[index];
+  } else {
+    return 0;
+  }
+}
+
+int16_t get_mark_sensor_thr(uint8_t index) {
+  if (index < MARK_SENSOR_COUNT) {
+    return mark_sensors_thr[index];
   } else {
     return 0;
   }
@@ -330,7 +343,7 @@ void sensors_calibration(bool force) {
         sensor_ok = false;
         mark_calibration_ok = false;
       }
-      mark_sensors_thr[sensor] = mark_sensors_min[sensor] + ((mark_sensors_max[sensor] - mark_sensors_min[sensor]) * 2 / 3);
+      mark_sensors_thr[sensor] = mark_sensor_thr(mark_sensors_min[sensor], mark_sensors_max[sensor]);
 
       switch (sensor) {
         case 0:
@@ -354,7 +367,6 @@ void sensors_calibration(bool force) {
 
     eeprom_set_data(DATA_INDEX_MARK_SENSORS_MAX, mark_sensors_max, MARK_SENSORS_DATA_LENGTH);
     eeprom_set_data(DATA_INDEX_MARK_SENSORS_MIM, mark_sensors_min, MARK_SENSORS_DATA_LENGTH);
-    eeprom_set_data(DATA_INDEX_MARK_SENSORS_THR, mark_sensors_thr, MARK_SENSORS_DATA_LENGTH);
 
     if (line_calibration_ok && mark_calibration_ok) {
       set_RGB_color(0, 100, 0);
@@ -395,8 +407,9 @@ void sensors_load_eeprom(void) {
   for (uint16_t i = DATA_INDEX_MARK_SENSORS_MIM; i < DATA_INDEX_MARK_SENSORS_MIM + MARK_SENSOR_COUNT; i++) {
     mark_sensors_min[i - DATA_INDEX_MARK_SENSORS_MIM] = eeprom_data[i];
   }
-  for (uint16_t i = DATA_INDEX_MARK_SENSORS_THR; i < DATA_INDEX_MARK_SENSORS_THR + MARK_SENSOR_COUNT; i++) {
-    mark_sensors_thr[i - DATA_INDEX_MARK_SENSORS_THR] = eeprom_data[i];
+  for (uint8_t sensor = 0; sensor < MARK_SENSOR_COUNT; sensor++) {
+    // Se recalcula desde min/max: el EEPROM puede tener el thr de una fórmula antigua.
+    mark_sensors_thr[sensor] = mark_sensor_thr(mark_sensors_min[sensor], mark_sensors_max[sensor]);
   }
   sensors_print_calibration();
 }
@@ -459,7 +472,8 @@ void line_sensors_update_mux_readings(void) {
 void line_sensors_update_position(void) {
   uint8_t sensors_unfiltered_line_count = 0;
   uint8_t sensor_middle_unfiltered_first_index = 0;
-  for (uint8_t sensor = 0; sensor < get_line_sensor_count(); sensor++) {
+  // Excluye 4 extremos por lado: la cinta de marca no debe contar como cruce.
+  for (uint8_t sensor = 4; sensor < get_line_sensor_count() - 4; sensor++) {
     if (get_line_sensor_calibrated(sensor) >= line_sensors_thr[sensor]) {
       sensors_unfiltered_line_count++;
 
@@ -567,42 +581,74 @@ void mark_sensors_update_readings(uint8_t index, uint16_t value) {
   mark_sensors_raw[index] = value;
 }
 
-static bool mark_sensor_left = false;
-static int32_t last_mark_sensor_left_mm = 0;
-static bool mark_sensor_right = false;
-static int32_t last_mark_sensor_right_mm = 0;
+#define MARK_SENSOR_DEBOUNCE_CYCLES 2
+#define MARK_SENSOR_HOLDOFF_MM 50
+
+static volatile uint32_t mark_sensor_left_edges = 0;
+static volatile uint32_t mark_sensor_right_edges = 0;
+static volatile bool mark_sensor_left = false;
+static volatile bool mark_sensor_right = false;
+static volatile uint8_t mark_sensor_left_debounce = 0;
+static volatile uint8_t mark_sensor_right_debounce = 0;
+static volatile int32_t last_mark_sensor_left_mm = -MARK_SENSOR_HOLDOFF_MM;
+static volatile int32_t last_mark_sensor_right_mm = -MARK_SENSOR_HOLDOFF_MM;
+
+void mark_sensors_reset_status(void) {
+  mark_sensor_left_edges = 0;
+  mark_sensor_right_edges = 0;
+  mark_sensor_left = false;
+  mark_sensor_right = false;
+  mark_sensor_left_debounce = 0;
+  mark_sensor_right_debounce = 0;
+  last_mark_sensor_left_mm = -MARK_SENSOR_HOLDOFF_MM;
+  last_mark_sensor_right_mm = -MARK_SENSOR_HOLDOFF_MM;
+}
+
+uint32_t get_mark_sensor_right_edges(void) {
+  return mark_sensor_right_edges;
+}
 
 void mark_sensors_update_status(void) {
   if (abs(get_encoder_avg_millimeters() - crossing_intersection_avg_mm) < 125 && crossing_intersection_avg_mm != 0) {
     set_RGB_color_while(0, 0, 100, 500);
     mark_sensor_left = false;
     mark_sensor_right = false;
+    mark_sensor_left_debounce = 0;
+    mark_sensor_right_debounce = 0;
     return;
   }
 
-  if (last_mark_sensor_left_mm == 0 || abs(get_encoder_avg_millimeters() - last_mark_sensor_left_mm) >= 5) {
-    bool current_mark_left = get_mark_sensor_calibrated(0) >= mark_sensors_thr[0] || get_mark_sensor_calibrated(1) >= mark_sensors_thr[1];
-    // printf("current_mark_left: %d last_mark_sensor_left: %d ", current_mark_left, mark_sensor_left);
-    if (mark_sensor_left != current_mark_left && current_mark_left) {
-      last_mark_sensor_left_mm = get_encoder_avg_millimeters();
-    } else {
-      last_mark_sensor_left_mm = 0;
-    }
-    mark_sensor_left = current_mark_left;
-  }
+  int32_t now_mm = get_encoder_avg_millimeters();
 
-  // printf("last_mark_sensor_right_mm: %ld get_encoder_avg_millimeters: %ld ", last_mark_sensor_right_mm, get_encoder_avg_millimeters());
-  if (last_mark_sensor_right_mm == 0 || abs(get_encoder_avg_millimeters() - last_mark_sensor_right_mm) >= 5) {
-    bool current_mark_right = get_mark_sensor_calibrated(2) >= mark_sensors_thr[2] || get_mark_sensor_calibrated(3) >= mark_sensors_thr[3];
-    // printf("current_mark_right: %d last_mark_sensor_right: %d ", current_mark_right, mark_sensor_right);
-    if (mark_sensor_right != current_mark_right && current_mark_right) {
-      last_mark_sensor_right_mm = get_encoder_avg_millimeters();
-    } else {
-      last_mark_sensor_right_mm = 0;
+  bool current_mark_left = get_mark_sensor_calibrated(0) >= mark_sensors_thr[0] || get_mark_sensor_calibrated(1) >= mark_sensors_thr[1];
+  if (current_mark_left) {
+    if (mark_sensor_left_debounce < MARK_SENSOR_DEBOUNCE_CYCLES) {
+      mark_sensor_left_debounce++;
     }
-    mark_sensor_right = current_mark_right;
+  } else {
+    mark_sensor_left_debounce = 0;
   }
-  // printf("mark_sensor_right: %d\n", mark_sensor_right);
+  bool stable_left = mark_sensor_left_debounce >= MARK_SENSOR_DEBOUNCE_CYCLES;
+  if (stable_left && !mark_sensor_left && (now_mm - last_mark_sensor_left_mm) >= MARK_SENSOR_HOLDOFF_MM) {
+    mark_sensor_left_edges++;
+    last_mark_sensor_left_mm = now_mm;
+  }
+  mark_sensor_left = stable_left;
+
+  bool current_mark_right = get_mark_sensor_calibrated(2) >= mark_sensors_thr[2] || get_mark_sensor_calibrated(3) >= mark_sensors_thr[3];
+  if (current_mark_right) {
+    if (mark_sensor_right_debounce < MARK_SENSOR_DEBOUNCE_CYCLES) {
+      mark_sensor_right_debounce++;
+    }
+  } else {
+    mark_sensor_right_debounce = 0;
+  }
+  bool stable_right = mark_sensor_right_debounce >= MARK_SENSOR_DEBOUNCE_CYCLES;
+  if (stable_right && !mark_sensor_right && (now_mm - last_mark_sensor_right_mm) >= MARK_SENSOR_HOLDOFF_MM) {
+    mark_sensor_right_edges++;
+    last_mark_sensor_right_mm = now_mm;
+  }
+  mark_sensor_right = stable_right;
 }
 
 bool is_mark_sensor_left(void) {

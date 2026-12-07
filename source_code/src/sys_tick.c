@@ -1,5 +1,7 @@
 #include "sys_tick.h"
 
+#include "robotracer.h"
+
 static volatile uint8_t sys_tick_slot = 0;
 
 void sys_tick_init(void) {
@@ -25,6 +27,8 @@ void sys_tick_handler(void) {
       update_encoder_readings();
       line_sensors_update_position();
       mark_sensors_update_status();
+      // Log de marcas: solo para capturas puntuales, descomentar para depurar
+      // robotracer_log_mark_sample();
       break;
     case SYS_TICK_SLOT_MPU_BMP:
       if (!sram_log_is_paused()) {
