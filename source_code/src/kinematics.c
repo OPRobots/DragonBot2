@@ -28,7 +28,7 @@ static struct kinematics kinematics_settings[] = {
             .speed_hard = 0,
             .accel_soft = 0,
         },
-        .fan_speed = 15,
+        .fan_speed = 20,
         .kpi = kpi_test,
         .mpu = {
             .full_scale_dps = MPU_FULL_SCALE_2000DPS,

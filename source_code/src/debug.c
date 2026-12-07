@@ -30,6 +30,11 @@ static void debug_sensors_calibrated(void) {
     for (uint8_t sensor = 0; sensor < get_mark_sensor_count(); sensor++) {
       printf("%4d ", get_mark_sensor_calibrated(sensor));
     }
+
+    printf("| ");
+    line_sensors_update_position();
+    printf("%ld", get_line_sensor_position());
+
     printf("\n");
     debug_last_print_ms = get_clock_ticks();
   }

@@ -25,6 +25,11 @@ static int16_t mark_sensors_thr[MARK_SENSOR_COUNT];
 
 static bool is_white_line = false;
 
+static int8_t sensor_first_line_index = -1;
+static int8_t sensor_last_line_index = -1;
+static int8_t sensor_reference_index = -1;
+static bool is_crossing_intersection = false;
+
 uint8_t *get_adc1_channels(void) {
   return adc1_channels;
 }
@@ -451,39 +456,64 @@ void line_sensors_update_mux_readings(void) {
 }
 
 void line_sensors_update_position(void) {
-  int8_t sensor_first_line_index = -1;
-  int8_t sensor_last_line_index = -1;
-  int8_t sensor_reference_index = round(map(line_position, -1000, 1000, -1, get_line_sensor_count()));
-  if (sensor_reference_index <= 0) {
-    sensor_first_line_index = 0;
-    sensor_last_line_index = 6;
-  } else if (sensor_reference_index >= get_line_sensor_count() - 1) {
-    sensor_first_line_index = get_line_sensor_count() - 7;
-    sensor_last_line_index = get_line_sensor_count() - 1;
-  } else {
-    sensor_first_line_index = sensor_reference_index - 4;
-    sensor_last_line_index = sensor_reference_index + 2;
-    if (sensor_first_line_index < 0) {
-      sensor_last_line_index += abs(sensor_first_line_index);
-      sensor_first_line_index = 0;
-    }
-    if (sensor_last_line_index >= get_line_sensor_count()) {
-      sensor_first_line_index -= abs(sensor_last_line_index - get_line_sensor_count());
-      sensor_last_line_index = get_line_sensor_count() - 1;
+  uint8_t sensors_unfiltered_line_count = 0;
+  uint8_t sensor_middle_unfiltered_first_index = 0;
+  for (uint8_t sensor = 0; sensor < get_line_sensor_count(); sensor++) {
+    if (get_line_sensor_calibrated(sensor) >= line_sensors_thr[sensor]) {
+      sensors_unfiltered_line_count++;
+
+      if (lsm6dsr_get_gyro_z_radps() > 0) {
+        // Right Turn
+        if (sensor >= (get_line_sensor_count() / 2)) {
+          if (abs(sensor - ((get_line_sensor_count() / 2))) < abs(sensor_middle_unfiltered_first_index - ((get_line_sensor_count() / 2)))) {
+            sensor_middle_unfiltered_first_index = sensor;
+          }
+        }
+      } else if (lsm6dsr_get_gyro_z_radps() < 0) {
+        // Left Turn
+        if (sensor <= (get_line_sensor_count() / 2) - 1) {
+          if (abs(sensor - ((get_line_sensor_count() / 2) - 1)) < abs(sensor_middle_unfiltered_first_index - ((get_line_sensor_count() / 2) - 1))) {
+            sensor_middle_unfiltered_first_index = sensor;
+          }
+        }
+      } else {
+        // Straight
+        if (abs(sensor - ((get_line_sensor_count() / 2) - 1)) < abs(sensor_middle_unfiltered_first_index - ((get_line_sensor_count() / 2) - 1))) {
+          sensor_middle_unfiltered_first_index = sensor;
+        }
+      }
     }
   }
-  // printf("pos: %ld, ref: %d first: %d last: %d\n", line_position, sensor_reference_index, sensor_first_line_index, sensor_last_line_index);
+
+  sensor_reference_index = round(map(line_position, -1000, 1000, -1, get_line_sensor_count()));
+
+  if (sensors_unfiltered_line_count >= 8 && sensors_unfiltered_line_count < get_line_sensor_count() / 2) {
+    // TODO: disable mark detection
+    is_crossing_intersection = true;
+    line_last_position = get_clock_ticks();
+    return;
+  } else if (is_crossing_intersection) {
+    is_crossing_intersection = false;
+    sensor_reference_index = sensor_middle_unfiltered_first_index - 1;
+  }
+
+  sensor_first_line_index = sensor_reference_index - 4;
+  sensor_last_line_index = sensor_reference_index + 2;
+  if (sensor_first_line_index < 0) {
+    sensor_first_line_index = 0;
+    sensor_last_line_index = 5;
+  } else if (sensor_last_line_index >= get_line_sensor_count()) {
+    sensor_first_line_index = get_line_sensor_count() - 6;
+    sensor_last_line_index = get_line_sensor_count() - 1;
+  }
+
+  // printf("pos: %ld unf_ref: %d, ref: %d first: %d last: %d\n", line_position, sensor_middle_unfiltered_first_index - 1, sensor_reference_index, sensor_first_line_index, sensor_last_line_index);
 
   uint32_t sum_wheigted_sensor_values = 0;
   uint32_t sum_sensor_values = 0;
   uint8_t sensors_line_count = 0;
-  uint8_t sensors_unfiltered_line_count = 0;
   for (uint8_t sensor = 0; sensor < get_line_sensor_count(); sensor++) {
     uint16_t sensor_value = get_line_sensor_calibrated(sensor);
-
-    if (sensor_value >= line_sensors_thr[sensor]) {
-      sensors_unfiltered_line_count++;
-    }
 
     if (menu_run_get_filter_mode() == FILTER_BIGGER) {
       if (sensor < sensor_first_line_index || sensor > sensor_last_line_index) {
