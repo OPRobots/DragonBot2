@@ -1,0 +1,48 @@
+$ python3 tools/robotracer_overlay.py --self-test
+VERIFY: PASS (14 checks, rows=361, txt=/tmp/tmp1lvf6orc/exotic.txt, overlay=/tmp/tmp1lvf6orc/exotic-overlay.svg, plot=/tmp/tmp1lvf6orc/exotic-plot.svg)
+VERIFY: PASS (14 checks, rows=361, txt=/tmp/tmp1lvf6orc/opr.txt, overlay=/tmp/tmp1lvf6orc/opr-overlay.svg, plot=/tmp/tmp1lvf6orc/opr-plot.svg)
+robotracer_overlay self-test: PASS (38/38)
+$ python3 tools/track_config.py --self-test
+track_config self-test: PASS (9/9)
+$ python3 tools/track_import.py --self-test
+track_import self-test: PASS (21/21)
+$ python3 tools/reconstruct_track_line.py --self-test
+F4.3d line self-test: PASS (56/56)
+$ python3 tools/plot_odometry_track.py --self-test
+plot_odometry_track self-test: PASS (26/26)
+$ python3 tools/compare_track_svg.py --self-test
+self-test: PASS (27 casos)
+$ python3 tools/analyze_robotracer_map.py --self-test
+self-test: PASS (48 casos: mapa bueno HOME/COMPETITION, END parcial curvo, ultimo tramo 10/11 mm, R_mean no representable, muestra final ausente, menu RUN_DRAGRACE (indice 6), HOME invalido (indice 4), DIGITAL invalido (indice 5), delta=0 con direction, hueco, orden, radio 50/60 mm, capacidad, modo, D26, CRC recalculado, evento INTERSECTION sin ventana, boot de EEPROM (modo y power cycle), ausencia explicita de cruces, R_mean<R_min, frontera en cruce semiabierto (inicio/fin), logs limpios D29 (mark-raw/legacy/boot), duplicados derivados de indices, timeline ventilador/menu R11/R12 (corte en STOP) y mark-raw/mark-cal R12
+$ python3 tools/parse_odometry_log.py tools/fixtures/overlay_stream.txt --no-plot
+
+--- bloque de odometria 1/2 ---
+=== Resumen odometria (ligero) ===
+  muestras         : 4
+  duracion         : 0.06 s
+  cobertura        : 100.0 % (0 huecos > 50 ms)
+  dt medio         : 20.000 ms
+  distancia (pos): 78.6 mm
+  paso medio       : 26.19 mm (38.2 muestras/m)
+  cierre inicio-fin: 78.6 mm
+  rumbo final      : 2.29 deg
+  integral w fus   : 171.89 deg
+  slip (fraccion)  : 0.0 %
+  max |w|          : 50.00 rad/s (100.0 % > 5 rad/s)
+  line_offset max  : 0.0
+
+--- bloque de odometria 2/2 ---
+=== Resumen odometria (ligero) ===
+  muestras         : 361
+  duracion         : 7.20 s
+  cobertura        : 100.0 % (0 huecos > 50 ms)
+  dt medio         : 20.000 ms
+  distancia (pos): 9419.9 mm
+  paso medio       : 26.17 mm (38.2 muestras/m)
+  cierre inicio-fin: 0.0 mm
+  rumbo final      : 360.00 deg
+  integral w fus   : 20626.48 deg
+  slip (fraccion)  : 0.0 %
+  max |w|          : 50.00 rad/s (100.0 % > 5 rad/s)
+  line_offset max  : 0.0
+VERIFY: PASS (host)

@@ -1,0 +1,26 @@
+# overlay,status=ok,track=exotic,stop=dump_end,rows=365,txt=evidence/overlays/F1/H3/exotic-20261208-003810.txt,overlay=evidence/overlays/F1/H3/exotic-20261208-003810-overlay.svg,plot=evidence/overlays/F1/H3/exotic-20261208-003810-plot.svg
+$ python3 tools/robotracer_overlay.py --verify-artifacts evidence/overlays/F1/H3/exotic-20261208-003810.txt evidence/overlays/F1/H3/exotic-20261208-003810-overlay.svg evidence/overlays/F1/H3/exotic-20261208-003810-plot.svg --min-rows 100
+VERIFY: PASS (14 checks, rows=361, txt=evidence/overlays/F1/H3/exotic-20261208-003810.txt, overlay=evidence/overlays/F1/H3/exotic-20261208-003810-overlay.svg, plot=evidence/overlays/F1/H3/exotic-20261208-003810-plot.svg)
+# overlay,status=ok,track=opr,stop=dump_end,rows=365,txt=evidence/overlays/F1/H3/opr-20261208-003812.txt,overlay=evidence/overlays/F1/H3/opr-20261208-003812-overlay.svg,plot=evidence/overlays/F1/H3/opr-20261208-003812-plot.svg
+$ python3 tools/robotracer_overlay.py --verify-artifacts evidence/overlays/F1/H3/opr-20261208-003812.txt evidence/overlays/F1/H3/opr-20261208-003812-overlay.svg evidence/overlays/F1/H3/opr-20261208-003812-plot.svg --min-rows 100
+VERIFY: PASS (14 checks, rows=361, txt=evidence/overlays/F1/H3/opr-20261208-003812.txt, overlay=evidence/overlays/F1/H3/opr-20261208-003812-overlay.svg, plot=evidence/overlays/F1/H3/opr-20261208-003812-plot.svg)
+artefactos: txt=2 svg=4
+usage: robotracer_overlay.py [-h] [--from-file FROM_FILE | --port PORT]
+                             [--baud {9600,19200,38400,57600,115200}]
+                             [--track {opr,exotic} | --svg SVG]
+                             [--output-dir OUTPUT_DIR] [--timeout TIMEOUT]
+                             [--idle-timeout IDLE_TIMEOUT] [--self-test]
+                             [--verify-artifacts TXT OVERLAY PLOT]
+                             [--min-rows MIN_ROWS]
+robotracer_overlay.py: error: argument --svg: not allowed with argument --track
+ok: --track + --svg -> error 2
+usage: robotracer_overlay.py [-h] [--from-file FROM_FILE | --port PORT]
+                             [--baud {9600,19200,38400,57600,115200}]
+                             [--track {opr,exotic} | --svg SVG]
+                             [--output-dir OUTPUT_DIR] [--timeout TIMEOUT]
+                             [--idle-timeout IDLE_TIMEOUT] [--self-test]
+                             [--verify-artifacts TXT OVERLAY PLOT]
+                             [--min-rows MIN_ROWS]
+robotracer_overlay.py: error: argument --baud: invalid choice: '12345' (choose from '9600', '19200', '38400', '57600', '115200')
+ok: --baud 12345 -> error 2
+VERIFY: PASS (e2e)

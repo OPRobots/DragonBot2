@@ -1,0 +1,1648 @@
+#!/usr/bin/env python3
+"""Ingesta del volcado de odometria y overlays SVG sobre la pista (F1).
+
+Un unico entrypoint que lee el volcado SRAM por serie (``termios``/``select``,
+sin ``pyserial``) o desde un fichero (``--from-file``), filtra los bloques de
+odometria y escribe por defecto dos artefactos por captura (F1c):
+
+- ``<pista>-<YYYYMMDD-HHMMSS>.txt``: comentarios de procedencia + filas de
+  odometria (sin control, macroarray, eventos ni senal).
+- ``<pista>-<YYYYMMDD-HHMMSS>-overlay.svg``: SVG real de la pista con la linea
+  reconstruida (solida) y la pose del eje (discontinua).
+
+Con ``--plot`` anade ``<pista>-<YYYYMMDD-HHMMSS>-plot.svg`` (lienzo limpio).
+
+Uso:
+    python3 tools/robotracer_overlay.py [--from-file PATH | --port DEV]
+        [--baud N] [--track {opr,exotic} | --svg PATH]
+        [--output-dir DIR] [--timeout S] [--idle-timeout S] [--plot] [--quiet]
+    python3 tools/robotracer_overlay.py --self-test
+    python3 tools/robotracer_overlay.py --verify-artifacts TXT OVERLAY [--plot PLOT] [--min-rows N]
+
+Codigos de salida: 0 exito, 1 self-test/verificacion fallida, 2 uso/IO/render,
+3 timeout sin odometria, 130 Ctrl-C.
+"""
+
+from __future__ import annotations
+
+import argparse
+import io
+import math
+import os
+import re
+import select
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+from collections import deque
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Optional, Sequence
+
+TOOLS_DIR = Path(__file__).resolve().parent
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+import track_config  # noqa: E402
+from parse_odometry_log import _header_kind, parse  # noqa: E402
+from plot_odometry_track import (  # noqa: E402
+    TRACK_OPACITY_STYLE_ID,
+    build_run,
+    detect_background_color,
+    overlay_fragment,
+    panel_layout,
+    read_viewbox,
+    render_overlay,
+    render_plot,
+)
+from reconstruct_track_line import ArrayGeometry  # noqa: E402
+from track_import import load_track_auto  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_OUTPUT_DIR = ROOT / "evidence" / "overlays"
+DEFAULT_PORT = "/dev/ttyACM0"
+DEFAULT_BAUD = 115200
+SUPPORTED_BAUDS = (9600, 19200, 38400, 57600, 115200)
+TOOL_VERSION = 1
+PRE_ROLL_LIMIT = 200
+OVERLAY_GROUP_ID = "f43e-overlay"
+OVERLAY_PANEL_ID = "f43e-panel"
+REQUIRED_ODOMETRY_FIELDS = ("pos_x", "pos_y", "angle", "line_offset")
+STOP_TIMEOUT = "timeout"
+STOP_IDLE = "idle"
+STOP_DUMP_END = "dump_end"
+STOP_EOF = "eof"
+STOP_DISCONNECT = "disconnect"
+STOP_IO_ERROR = "io_error"
+STOP_INTERRUPT = "interrupt"
+PROGRESS_INTERVAL_S = 2.0
+PROGRESS_LINES = 500
+
+
+# ── Maquina de estados del filtro (sin puerto, testeable) ───────────────────
+class OverlayFilter:
+    """Conserva comentarios y bloques de odometria; descarta el resto."""
+
+    def __init__(self) -> None:
+        self.pre_roll: deque[str] = deque(maxlen=PRE_ROLL_LIMIT)
+        self.started = False
+        self.kept: list[str] = []
+        self.lines = 0
+        self.bytes = 0
+        self.header: Optional[list[str]] = None
+        self.kind: Optional[str] = None
+        self.rows = 0
+        self.stop_reason: Optional[str] = None
+
+    def stop(self, reason: str) -> None:
+        if self.stop_reason is None:
+            self.stop_reason = reason
+
+    def feed(self, raw: str) -> bool:
+        """Procesa una linea. Devuelve True cuando hay que parar."""
+        line = raw.rstrip("\r\n")
+        stripped = line.strip()
+        if not stripped:
+            return False
+        self.lines += 1
+
+        if not self.started:
+            index = line.find("# dump,begin")
+            if index >= 0:
+                self.started = True
+                self.kept = [line[index:]]
+                self.pre_roll.clear()
+                self.header = None
+                self.kind = None
+                return False
+            if stripped.startswith("#"):
+                self.pre_roll.append(stripped)
+                return False
+            kind, cols = _header_kind(stripped)
+            if kind == "odometry":
+                self.started = True
+                self.kept = list(self.pre_roll) + [stripped]
+                self.pre_roll.clear()
+                self.kind = "odometry"
+                self.header = cols
+            return False
+
+        index = line.find("# dump,end")
+        if index >= 0:
+            self.kept.append(line[index:])
+            self.stop(STOP_DUMP_END)
+            return True
+        if stripped.startswith("#"):
+            self.kept.append(stripped)
+            return False
+
+        kind, cols = _header_kind(stripped)
+        if kind is not None:
+            if kind == "odometry":
+                self.kind = "odometry"
+                self.header = cols
+                self.kept.append(stripped)
+            else:
+                # Cabecera de control/otros: se descarta y cierra el bloque.
+                self.kind = kind
+                self.header = None
+            return False
+
+        if self.kind == "odometry" and self.header is not None:
+            fields = [field.strip() for field in stripped.split(",")]
+            if len(fields) != len(self.header):
+                return False
+            try:
+                [float(field) for field in fields]
+            except ValueError:
+                return False
+            self.kept.append(stripped)
+            self.rows += 1
+        return False
+
+
+class Progress:
+    """Feedback de captura por stderr (D16); `--quiet` lo silencia."""
+
+    def __init__(self, quiet: bool = False, clock=time.monotonic) -> None:
+        self.quiet = quiet
+        self.clock = clock
+        self._last_time = clock()
+        self._last_lines = 0
+        self._last_bytes = 0
+
+    def emit(self, message: str) -> None:
+        if not self.quiet:
+            print(message, file=sys.stderr, flush=True)
+
+    def opening(self, port: str, baud: int) -> None:
+        self.emit(f"# overlay,status=opening,port={port},baud={baud}")
+
+    def waiting(self) -> None:
+        self.emit("# overlay,status=waiting")
+
+    def reading(self, path: Path) -> None:
+        self.emit(f"# overlay,status=reading,file={path}")
+
+    def receiving(self, overlay: OverlayFilter, force: bool = False) -> None:
+        now = self.clock()
+        if overlay.lines == self._last_lines and overlay.bytes == self._last_bytes:
+            return
+        elapsed = now - self._last_time
+        new_lines = overlay.lines - self._last_lines
+        if not force and elapsed < PROGRESS_INTERVAL_S and new_lines < PROGRESS_LINES:
+            return
+        self._last_time = now
+        self._last_lines = overlay.lines
+        self._last_bytes = overlay.bytes
+        self.emit(
+            f"# overlay,status=receiving,lines={overlay.lines},"
+            f"bytes={overlay.bytes},rows={overlay.rows}"
+        )
+
+    def captured(self, overlay: OverlayFilter, stop: str) -> None:
+        self.emit(
+            f"# overlay,status=captured,stop={stop},lines={overlay.lines},"
+            f"bytes={overlay.bytes},rows={overlay.rows}"
+        )
+
+    def rendering(self) -> None:
+        self.emit("# overlay,status=rendering")
+
+    def done(self) -> None:
+        self.emit("# overlay,status=done")
+
+
+def filtered_text(lines: Sequence[str], mode: str, label: str) -> str:
+    header = (
+        f"# capture,source=robotracer_overlay,mode={mode},"
+        f"track={label},tool_version={TOOL_VERSION}"
+    )
+    body = list(lines)
+    if not body:
+        return header + "\n"
+    return header + "\n" + "\n".join(body) + "\n"
+
+
+# ── Captura por serie (Linux, termios/select) ───────────────────────────────
+def _configure_serial(fd: int, baud: int) -> None:
+    import termios
+
+    speed = getattr(termios, f"B{baud}", None)
+    if speed is None:
+        raise ValueError(f"baud no soportado por termios: {baud}")
+    attrs = termios.tcgetattr(fd)
+    attrs[0] &= ~(
+        termios.IGNBRK
+        | termios.BRKINT
+        | termios.PARMRK
+        | termios.ISTRIP
+        | termios.INLCR
+        | termios.IGNCR
+        | termios.ICRNL
+        | termios.IXON
+    )
+    attrs[1] &= ~termios.OPOST
+    attrs[2] &= ~(termios.CSIZE | termios.PARENB)
+    attrs[2] |= termios.CS8
+    attrs[3] &= ~(
+        termios.ECHO
+        | termios.ECHONL
+        | termios.ICANON
+        | termios.ISIG
+        | termios.IEXTEN
+    )
+    attrs[6][termios.VMIN] = 0
+    attrs[6][termios.VTIME] = 0
+    attrs[4] = attrs[5] = speed
+    termios.tcsetattr(fd, termios.TCSANOW, attrs)
+
+
+def _feed_chunk(
+    buffer: str, chunk: bytes, overlay: OverlayFilter
+) -> tuple[str, Optional[str]]:
+    """Procesa un chunk de bytes; devuelve (buffer restante, stop_reason)."""
+    overlay.bytes += len(chunk)
+    buffer += chunk.decode("utf-8", "replace")
+    while "\n" in buffer:
+        line, buffer = buffer.split("\n", 1)
+        if overlay.feed(line):
+            break
+    return buffer, overlay.stop_reason
+
+
+def _serial_loop(
+    overlay: OverlayFilter,
+    read_chunk,
+    wait_ready,
+    clock,
+    timeout: float,
+    idle_timeout: float,
+    progress: Optional["Progress"] = None,
+) -> str:
+    """Bucle serie puro (inyectable) con parada dump_end/idle/timeout/EOF/IO."""
+    start = clock()
+    last_data = start
+    buffer = ""
+    while True:
+        now = clock()
+        idle_left: Optional[float] = None
+        if overlay.started:
+            idle_left = idle_timeout - (now - last_data)
+            if idle_left <= 0.0:
+                overlay.stop(STOP_IDLE)
+                break
+        if now - start >= timeout:
+            overlay.stop(STOP_TIMEOUT)
+            break
+        wait = timeout - (now - start)
+        if idle_left is not None:
+            wait = min(wait, idle_left)
+        wait = min(max(wait, 0.0), 0.25)
+        try:
+            if not wait_ready(wait):
+                continue
+            chunk = read_chunk()
+        except OSError:
+            # Desconexion/IO a mitad: conservar lo ya capturado.
+            overlay.stop(STOP_IO_ERROR)
+            break
+        if not chunk:
+            # EOF del dispositivo: no girar; cerrar con lo capturado.
+            overlay.stop(STOP_DISCONNECT)
+            break
+        last_data = clock()
+        buffer, stop = _feed_chunk(buffer, chunk, overlay)
+        if progress is not None:
+            progress.receiving(overlay)
+        if stop is not None:
+            break
+    if buffer.strip() and overlay.stop_reason is None:
+        overlay.feed(buffer)
+        if overlay.stop_reason is None:
+            overlay.stop(
+                STOP_TIMEOUT if clock() - start >= timeout else STOP_IDLE
+            )
+    return overlay.stop_reason or STOP_TIMEOUT
+
+
+def capture_serial(
+    port: str,
+    baud: int,
+    timeout: float,
+    idle_timeout: float,
+    overlay: OverlayFilter,
+    progress: Optional[Progress] = None,
+) -> str:
+    if progress is not None:
+        progress.opening(port, baud)
+    fd = os.open(port, os.O_RDONLY | os.O_NOCTTY)
+    try:
+        _configure_serial(fd, baud)
+        if progress is not None:
+            progress.waiting()
+        return _serial_loop(
+            overlay,
+            lambda: os.read(fd, 4096),
+            lambda wait: bool(select.select([fd], [], [], wait)[0]),
+            time.monotonic,
+            timeout,
+            idle_timeout,
+            progress,
+        )
+    finally:
+        os.close(fd)
+
+
+def capture_file(
+    path: Path, overlay: OverlayFilter, progress: Optional[Progress] = None
+) -> str:
+    if progress is not None:
+        progress.reading(path)
+    with open(path, "r", encoding="utf-8", errors="replace") as handle:
+        for raw in handle:
+            overlay.bytes += len(raw.encode("utf-8", "replace"))
+            if overlay.feed(raw):
+                if progress is not None:
+                    progress.receiving(overlay)
+                return overlay.stop_reason or STOP_DUMP_END
+            if progress is not None:
+                progress.receiving(overlay)
+    overlay.stop(STOP_EOF)
+    return overlay.stop_reason or STOP_EOF
+
+
+# ── Nombres y escritura atomica ─────────────────────────────────────────────
+def pick_names(
+    output_dir: Path, label: str, now: datetime, with_plot: bool = False
+) -> tuple[str, Path, Path, Optional[Path]]:
+    """Devuelve (timestamp, txt, overlay, plot) sin colisiones.
+
+    Con `with_plot=False` el plot no se reserva y se devuelve `None`.
+    """
+    stamp = now
+    while True:
+        timestamp = stamp.strftime("%Y%m%d-%H%M%S")
+        base = output_dir / f"{label}-{timestamp}"
+        txt = Path(f"{base}.txt")
+        overlay = Path(f"{base}-overlay.svg")
+        plot = Path(f"{base}-plot.svg") if with_plot else None
+        candidates = (txt, overlay) if plot is None else (txt, overlay, plot)
+        if not any(path.exists() for path in candidates):
+            return timestamp, txt, overlay, plot
+        stamp += timedelta(seconds=1)
+
+
+def atomic_write(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(
+        dir=path.parent, prefix=".robotracer-overlay-", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+
+
+# ── Seleccion de pista y render ─────────────────────────────────────────────
+def resolve_svg(track: Optional[str], svg: Optional[Path]) -> Path:
+    if svg is not None:
+        return Path(svg)
+    if track == track_config.PROFILE_OPR:
+        return track_config.LEGACY_SVG
+    return track_config.ACTIVE_SVG
+
+
+def resolve_label(track: Optional[str], svg: Optional[Path]) -> str:
+    if svg is None:
+        return track or track_config.PROFILE_EXOTIC
+    profile = track_config.profile(Path(svg))
+    return profile if profile != track_config.PROFILE_UNKNOWN else "custom"
+
+
+def render_artifacts(
+    txt: Path,
+    svg: Path,
+    label: str,
+    timestamp: str,
+    overlay_path: Path,
+    plot_path: Optional[Path] = None,
+) -> int:
+    track = load_track_auto(svg)
+    run = build_run(txt, track, ArrayGeometry(), line_frame=False, label=label)
+    title = (
+        f"{label} {timestamp} | solida: linea reconstruida | "
+        "discontinua: pose del eje"
+    )
+    viewbox = read_viewbox(svg.read_text(encoding="utf-8", errors="replace"))
+    panel = panel_layout(viewbox, run.line + run.pose)
+    fragment = overlay_fragment(
+        track, [run], pose=True, line_frame=False, title=title, panel=panel
+    )
+    render_overlay(
+        svg,
+        fragment,
+        overlay_path,
+        extra_points=run.line + run.pose,
+        background="auto",
+        panel=panel,
+        viewbox=viewbox,
+    )
+    if plot_path is not None:
+        render_plot(
+            track, [run], pose=True, line_frame=False, title=title, out=plot_path
+        )
+    return run.metrics["line_samples"]
+
+
+# ── Verificacion de artefactos ──────────────────────────────────────────────
+def _tag(element: ET.Element) -> str:
+    return element.tag.rsplit("}", 1)[-1]
+
+
+def _parse_numbers(value: Optional[str]) -> Optional[list[float]]:
+    if not value:
+        return None
+    try:
+        return [float(item) for item in re.split(r"[,\s]+", value.strip())]
+    except ValueError:
+        return None
+
+
+def _polyline_max_x(element: ET.Element) -> Optional[float]:
+    points = _parse_numbers(element.get("points"))
+    if not points or len(points) % 2 != 0:
+        return None
+    return max(points[0::2])
+
+
+def _has_nan(text: str) -> bool:
+    """Detecta `nan`/`inf` numerico sin confundirlo con base64 del SVG base."""
+    stripped = re.sub(
+        r'(?:xlink:)?href\s*=\s*(["\'])[^"\']*\1',
+        'href=""',
+        text,
+        flags=re.IGNORECASE,
+    )
+    return (
+        re.search(
+            r"(?<![A-Za-z0-9_./+=])[+-]?(?:nan|inf)(?![A-Za-z0-9_./+=])",
+            stripped,
+            re.IGNORECASE,
+        )
+        is not None
+    )
+
+
+def verify_artifacts(
+    txt: Path,
+    overlay_path: Path,
+    plot_path: Optional[Path],
+    min_rows: int,
+    report: bool = True,
+) -> tuple[bool, list[str]]:
+    failures: list[str] = []
+    checks = 0
+
+    def check(name: str, condition: bool, detail: str = "") -> None:
+        nonlocal checks
+        checks += 1
+        if not condition:
+            failures.append(f"{name}{(': ' + detail) if detail else ''}")
+
+    datasets = parse(txt)
+    usable = [
+        dataset
+        for dataset in datasets
+        if all(field in dataset["data"] for field in REQUIRED_ODOMETRY_FIELDS)
+    ]
+    check("txt.odometry", bool(usable), "no hay bloque de odometria")
+    rows = max((len(dataset["data"]["t"]) for dataset in usable), default=0)
+    check("txt.min_rows", rows >= min_rows, f"{rows} < {min_rows}")
+
+    txt_text = txt.read_text(encoding="utf-8", errors="replace")
+    control = [
+        line
+        for line in txt_text.splitlines()
+        if line.startswith("t,target_linear_speed")
+    ]
+    check("txt.no_control", not control, f"{len(control)} lineas de control")
+    check("txt.capture_header", "# capture,source=robotracer_overlay" in txt_text)
+
+    overlay_text = overlay_path.read_text(encoding="utf-8", errors="replace")
+    check("overlay.no_nan", not _has_nan(overlay_text))
+    try:
+        overlay_root = ET.parse(overlay_path).getroot()
+        overlay_parses = _tag(overlay_root) == "svg"
+    except ET.ParseError as error:
+        overlay_root = None
+        overlay_parses = False
+        failures.append(f"overlay.parse: {error}")
+    check("overlay.parse", overlay_parses)
+    groups = (
+        [element for element in overlay_root.iter() if element.get("id") == OVERLAY_GROUP_ID]
+        if overlay_root is not None
+        else []
+    )
+    check("overlay.group", len(groups) == 1, f"{len(groups)} grupos")
+    in_group_paths = 0
+    total_paths = 0
+    polylines: list[ET.Element] = []
+    if overlay_root is not None:
+        for element in overlay_root.iter():
+            if _tag(element) == "path":
+                total_paths += 1
+        if groups:
+            for element in groups[0].iter():
+                if _tag(element) == "path":
+                    in_group_paths += 1
+                elif _tag(element) == "polyline":
+                    polylines.append(element)
+    check(
+        "overlay.base_svg",
+        total_paths - in_group_paths >= 1,
+        "no queda ningun <path> base",
+    )
+    check("overlay.polylines", len(polylines) == 2, f"{len(polylines)} != 2")
+    dashed = sum(1 for element in polylines if element.get("stroke-dasharray"))
+    check("overlay.one_dashed", dashed == 1, f"{dashed} discontinuas")
+
+    # F1c: panel vertical y fondo (5.10).
+    panel_groups = (
+        [
+            element
+            for element in overlay_root.iter()
+            if element.get("id") == OVERLAY_PANEL_ID
+        ]
+        if overlay_root is not None
+        else []
+    )
+    panel = panel_groups[0] if len(panel_groups) == 1 else None
+    panel_x_values = _parse_numbers(panel.get("data-x")) if panel is not None else None
+    panel_viewbox = (
+        _parse_numbers(panel.get("data-viewbox")) if panel is not None else None
+    )
+    panel_width_values = (
+        _parse_numbers(panel.get("data-width")) if panel is not None else None
+    )
+    panel_height_values = (
+        _parse_numbers(panel.get("data-height")) if panel is not None else None
+    )
+    panel_y_values = (
+        _parse_numbers(panel.get("data-y")) if panel is not None else None
+    )
+    panel_d33 = (panel.get("data-d33", "") if panel is not None else "").lower()
+    panel_x = (
+        panel_x_values[0]
+        if panel_x_values is not None and len(panel_x_values) == 1
+        else None
+    )
+    panel_width = (
+        panel_width_values[0]
+        if panel_width_values is not None and len(panel_width_values) == 1
+        else None
+    )
+    panel_height = (
+        panel_height_values[0]
+        if panel_height_values is not None and len(panel_height_values) == 1
+        else None
+    )
+    panel_y = (
+        panel_y_values[0]
+        if panel_y_values is not None and len(panel_y_values) == 1
+        else None
+    )
+    check(
+        "overlay.panel",
+        len(panel_groups) == 1
+        and panel_x is not None
+        and panel_viewbox is not None
+        and len(panel_viewbox) == 4
+        and panel_width is not None
+        and panel_height is not None
+        and panel_y is not None
+        and panel_d33 in ("pass", "fail"),
+        f"{len(panel_groups)} paneles",
+    )
+    check(
+        "overlay.panel_right",
+        panel_x is not None
+        and panel_viewbox is not None
+        and panel_x > panel_viewbox[2],
+        f"{panel_x} vs {panel_viewbox}",
+    )
+    polyline_x = [
+        value
+        for value in (_polyline_max_x(element) for element in polylines)
+        if value is not None
+    ]
+    max_polyline_x = max(polyline_x) if polyline_x else float("-inf")
+    margin_threshold = (
+        max(panel_viewbox[2], max_polyline_x)
+        if panel_viewbox is not None
+        else None
+    )
+    margin_ok = (
+        panel_x is not None
+        and margin_threshold is not None
+        and panel_x >= margin_threshold + 120.0 - 0.2
+    )
+    check(
+        "overlay.panel_margin",
+        margin_ok,
+        f"{panel_x} vs {margin_threshold}",
+    )
+
+    panel_polylines = 0
+    panel_coords: list[float] = []
+    panel_classes: set[str] = set()
+    panel_texts: list[tuple[str, Optional[float]]] = []
+    panel_nodes: list[tuple[str, Optional[float], Optional[float], Optional[float]]] = []
+    quality_ticks: list[set[str]] = []
+    if panel is not None:
+        for element in panel.iter():
+            tag = _tag(element)
+            if tag == "polyline":
+                panel_polylines += 1
+            classes = set((element.get("class") or "").split())
+            panel_classes.update(classes)
+            if "f43e-quality-pass" in classes or "f43e-quality-fail" in classes:
+                quality_ticks.append(classes)
+            for attribute in ("x", "x1", "x2", "cx"):
+                value = element.get(attribute)
+                if value:
+                    parsed = _parse_numbers(value)
+                    if parsed:
+                        panel_coords.extend(parsed)
+            if tag == "text":
+                y_value = _parse_numbers(element.get("y") or "")
+                text_value = (element.text or "").strip()
+                y = y_value[0] if y_value and len(y_value) == 1 else None
+                x_value = _parse_numbers(element.get("x") or "")
+                width_value = _parse_numbers(element.get("data-width") or "")
+                panel_nodes.append(
+                    (
+                        text_value,
+                        x_value[0] if x_value and len(x_value) == 1 else None,
+                        y,
+                        width_value[0]
+                        if width_value and len(width_value) == 1
+                        else None,
+                    )
+                )
+                panel_texts.append((text_value, y))
+    max_coord = max(panel_coords, default=panel_x or 0.0)
+    narrow_ok = (
+        panel_x is not None
+        and panel_width is not None
+        and 0.0 < panel_width <= 1000.0
+        and max_coord <= panel_x + panel_width + 0.2
+    )
+    check(
+        "overlay.panel_narrow",
+        narrow_ok,
+        f"width={panel_width} max={max_coord} x={panel_x}",
+    )
+    check(
+        "overlay.panel_tall",
+        panel_width is not None
+        and panel_height is not None
+        and panel_height >= panel_width,
+        f"{panel_height} vs {panel_width}",
+    )
+
+    section_names = ("TRAZAS", "MÉTRICAS", "CALIDAD")
+    section_ys: list[Optional[float]] = []
+    for name in section_names:
+        matches = [y for text_value, y in panel_texts if text_value == name]
+        section_ys.append(matches[0] if len(matches) == 1 else None)
+    sections_ok = (
+        panel_y is not None
+        and panel_height is not None
+        and "CIERRE D33" not in {text_value for text_value, _y in panel_texts}
+        and all(
+            y is not None and panel_y <= y <= panel_y + panel_height
+            for y in section_ys
+        )
+        and all(
+            section_ys[index] < section_ys[index + 1]
+            for index in range(len(section_ys) - 1)
+        )
+    )
+    check("overlay.panel_sections", sections_ok, str(section_ys))
+
+    labels = {text_value for text_value, _y in panel_texts}
+    required_labels = {
+        "Línea reconstruida",
+        "array de 24 sensores",
+        "Pose odometría",
+        "pose del eje",
+        "Circuito original",
+        "fondo de la pista atenuado",
+        "d_theta",
+        "muestras",
+        "longitud",
+        "residual",
+    }
+    check(
+        "overlay.panel_labels",
+        required_labels <= labels,
+        str(sorted(required_labels - labels)),
+    )
+
+    quality_labels = {
+        "CALIDAD",
+        "escala",
+        "error END",
+        "marcas iniciales",
+        "ajuste línea/pose",
+        "L=línea · P=pose · debe ser L < P",
+    }
+    quality_ok = (
+        len(quality_ticks) == 4
+        and quality_labels <= labels
+        and panel_polylines == 0
+    )
+    check(
+        "overlay.panel_quality",
+        quality_ok,
+        f"ticks={len(quality_ticks)} missing={sorted(quality_labels - labels)}",
+    )
+
+    overlap_ok = True
+    overlap_detail: list[str] = []
+    quality_row_labels = ("escala", "error END", "marcas iniciales", "ajuste línea/pose")
+    for label in quality_row_labels:
+        label_node = next(
+            (node for node in panel_nodes if node[0] == label and node[2] is not None),
+            None,
+        )
+        if label_node is None:
+            overlap_ok = False
+            overlap_detail.append(f"{label}: sin etiqueta")
+            continue
+        y = label_node[2]
+        values = [
+            node
+            for node in panel_nodes
+            if node[3] is not None
+            and node[1] is not None
+            and node[2] is not None
+            and abs(node[2] - y) < 0.1
+            and node[1] > label_node[1]
+        ]
+        thresholds = [
+            node
+            for node in panel_nodes
+            if node[1] is not None
+            and node[2] is not None
+            and abs(node[2] - y) < 0.1
+            and node[0] in ("<= 1.04", "<= 500 mm", "<= 150 mm", "L < P")
+        ]
+        if not values or not thresholds:
+            overlap_ok = False
+            overlap_detail.append(f"{label}: sin valor/umbral")
+            continue
+        value = min(values, key=lambda node: node[1])
+        threshold = min(thresholds, key=lambda node: node[1])
+        if value[1] + value[3] > threshold[1] - 4.0:
+            overlap_ok = False
+            overlap_detail.append(
+                f"{label}: {value[1] + value[3]:.1f} > {threshold[1] - 4.0:.1f}"
+            )
+    metric_limit = (
+        panel_x + panel_width - 22.0 - 4.0
+        if panel_x is not None and panel_width is not None
+        else None
+    )
+    for label in ("d_theta", "muestras", "longitud", "residual"):
+        label_node = next(
+            (node for node in panel_nodes if node[0] == label and node[2] is not None),
+            None,
+        )
+        if label_node is None or metric_limit is None:
+            overlap_ok = False
+            overlap_detail.append(f"{label}: sin etiqueta")
+            continue
+        value = next(
+            (
+                node
+                for node in panel_nodes
+                if node[3] is not None
+                and node[1] is not None
+                and node[2] is not None
+                and abs(node[2] - label_node[2]) < 0.1
+                and node[1] > label_node[1]
+            ),
+            None,
+        )
+        if value is None:
+            overlap_ok = False
+            overlap_detail.append(f"{label}: sin valor")
+        elif value[1] + value[3] > metric_limit:
+            overlap_ok = False
+            overlap_detail.append(
+                f"{label}: {value[1] + value[3]:.1f} > {metric_limit:.1f}"
+            )
+    check("overlay.panel_no_overlap", overlap_ok, "; ".join(overlap_detail))
+
+    passes = sum(1 for classes in quality_ticks if "f43e-quality-pass" in classes)
+    fails = sum(1 for classes in quality_ticks if "f43e-quality-fail" in classes)
+    expected_verdict = "pass" if passes == 4 and fails == 0 else "fail"
+    verdict_ok = len(quality_ticks) == 4 and panel_d33 == expected_verdict
+    check(
+        "overlay.panel_quality_verdict",
+        verdict_ok,
+        f"pass={passes} fail={fails} data={panel_d33}",
+    )
+
+    background_rects = (
+        [
+            element
+            for element in overlay_root.iter()
+            if _tag(element) == "rect"
+            and "overlay-background" in (element.get("class") or "").split()
+        ]
+        if overlay_root is not None
+        else []
+    )
+    background = background_rects[0] if len(background_rects) == 1 else None
+    check("overlay.background", len(background_rects) == 1, f"{len(background_rects)}")
+    final_viewbox = (
+        _parse_numbers(overlay_root.get("viewBox"))
+        if overlay_root is not None
+        else None
+    )
+    covers = False
+    if (
+        background is not None
+        and final_viewbox is not None
+        and len(final_viewbox) == 4
+    ):
+        try:
+            bx = float(background.get("x", ""))
+            by = float(background.get("y", ""))
+            bw = float(background.get("width", ""))
+            bh = float(background.get("height", ""))
+        except ValueError:
+            bx = by = bw = bh = float("nan")
+        fx, fy, fw, fh = final_viewbox
+        covers = (
+            abs(bx - fx) <= 0.2
+            and abs(by - fy) <= 0.2
+            and abs(bx + bw - (fx + fw)) <= 0.2
+            and abs(by + bh - (fy + fh)) <= 0.2
+        )
+    check("overlay.background_covers", covers, f"{final_viewbox}")
+
+    base_text = re.sub(
+        r'<rect\b[^>]*class="[^"]*overlay-background[^"]*"[^>]*>',
+        "",
+        overlay_text,
+        flags=re.DOTALL,
+    )
+    expected_fill = detect_background_color(base_text)
+    actual_fill = (background.get("fill", "") if background is not None else "").lower()
+    check(
+        "overlay.background_color",
+        actual_fill == expected_fill.lower(),
+        f"{actual_fill} != {expected_fill}",
+    )
+    background_pos = overlay_text.find("overlay-background")
+    group_pos = overlay_text.find(f'id="{OVERLAY_GROUP_ID}"')
+    path_pos = overlay_text.find("<path")
+    check(
+        "overlay.background_first",
+        background_pos >= 0
+        and group_pos >= 0
+        and path_pos >= 0
+        and background_pos < path_pos
+        and background_pos < group_pos,
+        f"{background_pos} < {path_pos}/{group_pos}",
+    )
+
+    opacity_styles = (
+        [
+            element
+            for element in overlay_root.iter()
+            if _tag(element) == "style"
+            and element.get("id") == TRACK_OPACITY_STYLE_ID
+        ]
+        if overlay_root is not None
+        else []
+    )
+    style_text = (
+        re.sub(r"\s+", "", "".join(opacity_styles[0].itertext()))
+        if len(opacity_styles) == 1
+        else ""
+    )
+    opacity_ok = (
+        len(opacity_styles) == 1
+        and 'path[style*="stroke:#ffffff"]' in style_text
+        and 'path[style*="stroke:#efefef"]' in style_text
+        and 'path[style*="stroke:#fff"]' in style_text
+        and "opacity:0.55" in style_text
+    )
+    check("overlay.track_opacity", opacity_ok, style_text[:120])
+
+    if plot_path is not None:
+        plot_text = plot_path.read_text(encoding="utf-8", errors="replace")
+        check("plot.no_nan", not _has_nan(plot_text))
+        try:
+            plot_root = ET.parse(plot_path).getroot()
+            plot_parses = _tag(plot_root) == "svg"
+        except ET.ParseError as error:
+            plot_root = None
+            plot_parses = False
+            failures.append(f"plot.parse: {error}")
+        check("plot.parse", plot_parses)
+        plot_labels = (
+            {
+                (element.text or "").strip()
+                for element in plot_root.iter()
+                if _tag(element) == "text"
+            }
+            if plot_root is not None
+            else set()
+        )
+        check(
+            "plot.start_end",
+            {"START", "END"} <= plot_labels,
+            str(sorted(plot_labels)),
+        )
+        plot_polylines = (
+            sum(1 for element in plot_root.iter() if _tag(element) == "polyline")
+            if plot_root is not None
+            else 0
+        )
+        check("plot.polylines", plot_polylines == 3, f"{plot_polylines} != 3")
+
+    if failures:
+        if report:
+            print(f"VERIFY: FAIL ({len(failures)}/{checks})")
+            for failure in failures:
+                print(f"  - {failure}")
+        return False, failures
+    if report:
+        print(
+            f"VERIFY: PASS ({checks} checks, rows={rows}, txt={txt}, "
+            f"overlay={overlay_path}, plot={plot_path or '-'})"
+        )
+    return True, []
+
+
+# ── Fixture sintetico (self-test) ───────────────────────────────────────────
+def _circle_rows(count: int = 361, radius_mm: float = 9420.0 / (2.0 * math.pi)) -> list[str]:
+    lines = []
+    dt_ms = 20.0
+    duration_s = (count - 1) * dt_ms / 1000.0
+    linear = 9420.0 / duration_s
+    angular = 360.0 / duration_s
+    for index in range(count):
+        fraction = index / (count - 1)
+        angle = 360.0 * fraction
+        rad = math.radians(angle)
+        x = radius_mm * math.sin(rad)
+        y = radius_mm * (1.0 - math.cos(rad))
+        lines.append(
+            f"{index * dt_ms:.3f},{x:.3f},{y:.3f},{angle:.3f},"
+            f"{linear:.3f},{angular:.3f},0.000,0.000"
+        )
+    return lines
+
+
+def fixture_text() -> str:
+    control_header = (
+        "t,target_linear_speed,target_angular_speed,"
+        "left_pwm,right_pwm,mode"
+    )
+    control_rows = [
+        "0.000,900.000,0.000,120,120,1",
+        "20.000,900.000,0.000,120,120,1",
+        "40.000,900.000,0.000,120,120,1",
+    ]
+    odometry_header = (
+        "t,pos_x,pos_y,angle,linear_speed,angular_speed,line_offset,slip"
+    )
+    short_block = [
+        "0.000,0.000,0.000,0.000,1308.000,50.000,0.000,0.000",
+        "20.000,26.160,0.437,0.764,1308.000,50.000,0.000,0.000",
+        "40.000,52.320,1.745,1.528,1308.000,50.000,0.000,0.000",
+        "60.000,78.480,3.927,2.292,1308.000,50.000,0.000,0.000",
+    ]
+    circle = _circle_rows()
+    parts = [
+        "# capture,source=serial,mode=file,track=exotic,tool_version=1",
+        "# dump,begin,reason=menu,sram_kb=32",
+        "# map,begin,valid=0",
+        control_header,
+        *control_rows,
+        odometry_header,
+        *short_block,
+        odometry_header,
+        *circle,
+        f"# dump,end,rows={len(circle)}",
+    ]
+    return "\n".join(parts) + "\n"
+
+
+# ── Self-test ───────────────────────────────────────────────────────────────
+def _selftest() -> int:
+    failures: list[str] = []
+    cases = 0
+
+    def check(name: str, condition: bool, detail: str = "") -> None:
+        nonlocal cases
+        cases += 1
+        if not condition:
+            failures.append(f"{name}{(': ' + detail) if detail else ''}")
+
+    # 1) Filtro: control fuera, comentarios y ambas odometrias dentro.
+    overlay = OverlayFilter()
+    for line in fixture_text().splitlines():
+        if overlay.feed(line):
+            break
+    check("filter.started", overlay.started)
+    check("filter.stop", overlay.stop_reason == STOP_DUMP_END, str(overlay.stop_reason))
+    check("filter.rows", overlay.rows == 4 + 361, str(overlay.rows))
+    check(
+        "filter.no_control",
+        not any("target_linear_speed" in line for line in overlay.kept),
+    )
+    check(
+        "filter.keeps_comments",
+        any(line.startswith("# map,begin") for line in overlay.kept)
+        and any(line.startswith("# dump,end") for line in overlay.kept),
+    )
+    text = filtered_text(overlay.kept, "file", "exotic")
+    check(
+        "filter.header",
+        text.startswith(
+            "# capture,source=robotracer_overlay,mode=file,track=exotic,tool_version=1"
+        ),
+    )
+
+    # 2) Pre-roll: sin marcador, la primera cabecera de odometria inicia.
+    bare = OverlayFilter()
+    for line in [
+        "# map,begin,valid=0",
+        "t,pos_x,pos_y,angle,linear_speed,angular_speed,line_offset,slip",
+        "0,0,0,0,1,1,0,0",
+        "1,0,0,0,1,1,0,0",
+    ]:
+        bare.feed(line)
+    check("preroll.started", bare.started and bare.rows == 2)
+    check("preroll.keeps_comment", any(l.startswith("# map,begin") for l in bare.kept))
+
+    # 3) Nombres y colision.
+    with tempfile.TemporaryDirectory() as folder:
+        out = Path(folder)
+        now = datetime(2026, 1, 2, 3, 4, 5)
+        ts1, txt1, overlay1, plot1 = pick_names(out, "exotic", now)
+        check("names.timestamp", ts1 == "20260102-030405", ts1)
+        check("names.no_plot_default", plot1 is None)
+        txt1.write_text("x", encoding="utf-8")
+        ts2, txt2, overlay2, plot2 = pick_names(out, "exotic", now)
+        check("names.collision", ts2 == "20260102-030406", ts2)
+        check("names.txt", txt2.name == "exotic-20260102-030406.txt", txt2.name)
+        check("names.overlay", overlay2.name.endswith("-overlay.svg"), overlay2.name)
+        check("names.no_plot_collision", plot2 is None)
+        ts3, _txt3, _overlay3, plot3 = pick_names(
+            out, "exotic", now, with_plot=True
+        )
+        check("names.plot_opt_in", plot3 is not None and ts3 == "20260102-030406")
+
+    # 4) Seleccion de pista y etiqueta.
+    check("track.default", resolve_label(None, None) == "exotic")
+    check("track.opr", resolve_svg("opr", None) == track_config.LEGACY_SVG)
+    check("track.exotic", resolve_svg("exotic", None) == track_config.ACTIVE_SVG)
+    check(
+        "track.svg_profile",
+        resolve_label(None, track_config.LEGACY_SVG) == "opr",
+    )
+
+    # 5) Bucle serie: EOF y OSError a mitad no giran y conservan lo leido.
+    header = (
+        "t,pos_x,pos_y,angle,linear_speed,angular_speed,line_offset,slip\n"
+    )
+    row = "1.000,0.000,0.000,0.000,1.000,1.000,0.000,0.000\n"
+
+    def make_reader(sequence):
+        calls = {"n": 0}
+
+        def reader():
+            index = calls["n"]
+            calls["n"] += 1
+            if index < len(sequence):
+                item = sequence[index]
+                if isinstance(item, Exception):
+                    raise item
+                return item
+            raise AssertionError("giro: read llamado tras parar")
+
+        return reader, calls
+
+    eof_overlay = OverlayFilter()
+    reader, calls = make_reader([(header + row).encode(), b""])
+    try:
+        eof_stop = _serial_loop(
+            eof_overlay, reader, lambda wait: True, lambda: 0.0, 5.0, 1.0
+        )
+    except AssertionError as error:
+        eof_stop = f"spin ({error})"
+    check("serial.eof.stop", eof_stop == STOP_DISCONNECT, str(eof_stop))
+    check("serial.eof.rows", eof_overlay.rows == 1, str(eof_overlay.rows))
+    check("serial.eof.no_spin", calls["n"] == 2, str(calls["n"]))
+
+    io_overlay = OverlayFilter()
+    reader, calls = make_reader([(header + row).encode(), OSError("desconectado")])
+    io_stop = _serial_loop(
+        io_overlay, reader, lambda wait: True, lambda: 0.0, 5.0, 1.0
+    )
+    check("serial.io.stop", io_stop == STOP_IO_ERROR, str(io_stop))
+    check("serial.io.rows", io_overlay.rows == 1, str(io_overlay.rows))
+    check("serial.io.keeps_lines", len(io_overlay.kept) == 2, str(len(io_overlay.kept)))
+    check("counters.lines", eof_overlay.lines == 2, str(eof_overlay.lines))
+    check(
+        "counters.bytes",
+        eof_overlay.bytes == len((header + row).encode("utf-8")),
+        str(eof_overlay.bytes),
+    )
+
+    # 6) Progreso: mensajes y --quiet.
+    quiet_buffer = io.StringIO()
+    with redirect_stderr(quiet_buffer):
+        quiet_progress = Progress(quiet=True)
+        quiet_progress.opening("dev", 115200)
+        quiet_progress.waiting()
+        quiet_progress.receiving(eof_overlay, force=True)
+        quiet_progress.captured(eof_overlay, STOP_EOF)
+        quiet_progress.rendering()
+        quiet_progress.done()
+    check("progress.quiet", quiet_buffer.getvalue() == "", quiet_buffer.getvalue())
+    progress_buffer = io.StringIO()
+    with redirect_stderr(progress_buffer):
+        progress = Progress(quiet=False)
+        progress.opening("dev", 115200)
+        progress.waiting()
+        progress.receiving(eof_overlay, force=True)
+        progress.captured(eof_overlay, STOP_EOF)
+        progress.rendering()
+        progress.done()
+    progress_text = progress_buffer.getvalue()
+    expected_bytes = len((header + row).encode("utf-8"))
+    for message in (
+        "# overlay,status=opening,port=dev,baud=115200",
+        "# overlay,status=waiting",
+        f"# overlay,status=receiving,lines=2,bytes={expected_bytes},rows=1",
+        f"# overlay,status=captured,stop=eof,lines=2,bytes={expected_bytes},rows=1",
+        "# overlay,status=rendering",
+        "# overlay,status=done",
+    ):
+        check(f"progress.{message}", message in progress_text)
+
+    # 7) NaN: base64 no dispara; nan/inf numerico si.
+    check("nan.base64_attr", not _has_nan(
+        '<image href="data:image/png;base64,AAAAhtNAnb+/AAAA"/>'
+    ))
+    check("nan.base64_text", not _has_nan("AAAAhtNAnb+/AAAA"))
+    check("nan.base64_plus", not _has_nan("AAA+/NAn/+AAA"))
+    check("nan.real", _has_nan('<polyline points="nan,0 1,2"/>'))
+    check("nan.signed", _has_nan('<polyline points="-nan,0"/>'))
+    check("nan.inf", _has_nan('<circle cx="inf"/>'))
+
+    # 7) End-to-end con fixture para exotic y opr + rechazo de manipulados.
+    with tempfile.TemporaryDirectory() as folder:
+        out = Path(folder)
+        fixture = out / "fixture.txt"
+        fixture.write_text(fixture_text(), encoding="utf-8")
+        generated: dict[str, tuple[Path, Path]] = {}
+        for track in ("exotic", "opr"):
+            stream = OverlayFilter()
+            stop = capture_file(fixture, stream)
+            check(f"e2e.{track}.stop", stop == STOP_DUMP_END, stop)
+            check(f"e2e.{track}.rows", stream.rows == 365, str(stream.rows))
+            txt = out / f"{track}.txt"
+            atomic_write(txt, filtered_text(stream.kept, "file", track))
+            svg = resolve_svg(track, None)
+            label = resolve_label(track, None)
+            timestamp = "20260102-030405"
+            overlay_path = out / f"{track}-overlay.svg"
+            expected_plot = out / f"{track}-plot.svg"
+            try:
+                render_artifacts(
+                    txt, svg, label, timestamp, overlay_path, None
+                )
+            except Exception as error:  # noqa: BLE001 - self-test informa el fallo
+                failures.append(f"e2e.{track}.render: {error}")
+                cases += 1
+                continue
+            check(f"e2e.{track}.no_plot", not expected_plot.exists())
+            ok, detail = verify_artifacts(txt, overlay_path, None, 2)
+            check(f"e2e.{track}.verify", ok, "; ".join(detail))
+            generated[track] = (txt, overlay_path)
+
+        # CLI: default sin plot (`plot=-`) y `--quiet` sin progreso.
+        cli_dir = out / "cli-default"
+        cli_stdout = io.StringIO()
+        cli_stderr = io.StringIO()
+        with redirect_stdout(cli_stdout), redirect_stderr(cli_stderr):
+            cli_rc = main(
+                [
+                    "--from-file",
+                    str(fixture),
+                    "--output-dir",
+                    str(cli_dir),
+                    "--track",
+                    "exotic",
+                    "--quiet",
+                ]
+            )
+        check("cli.default.rc", cli_rc == 0, str(cli_rc))
+        check("cli.default.plot", "plot=-" in cli_stdout.getvalue())
+        check("cli.default.quality", "quality=fail" in cli_stdout.getvalue())
+        check(
+            "cli.default.count",
+            len(list(cli_dir.glob("*.txt"))) == 1
+            and len(list(cli_dir.glob("*.svg"))) == 1,
+        )
+        check("cli.quiet.stderr", cli_stderr.getvalue() == "", cli_stderr.getvalue())
+
+        # CLI: `--plot` opt-in, con progreso y verify con plot.
+        plot_dir = out / "cli-plot"
+        plot_stdout = io.StringIO()
+        plot_stderr = io.StringIO()
+        with redirect_stdout(plot_stdout), redirect_stderr(plot_stderr):
+            plot_rc = main(
+                [
+                    "--from-file",
+                    str(fixture),
+                    "--output-dir",
+                    str(plot_dir),
+                    "--track",
+                    "exotic",
+                    "--plot",
+                ]
+            )
+        check("cli.plot.rc", plot_rc == 0, str(plot_rc))
+        plot_summary = plot_stdout.getvalue()
+        txt_match = re.search(r"txt=([^,]+)", plot_summary)
+        overlay_match = re.search(r"overlay=([^,]+)", plot_summary)
+        plot_match = re.search(r"plot=([^\s]+)", plot_summary)
+        check("cli.plot.summary", bool(txt_match and overlay_match and plot_match))
+        plot_artifact: Optional[tuple[Path, Path, Path]] = None
+        if txt_match and overlay_match and plot_match:
+            plot_artifact = (
+                Path(txt_match.group(1)),
+                Path(overlay_match.group(1)),
+                Path(plot_match.group(1)),
+            )
+            check(
+                "cli.plot.files",
+                all(path.exists() for path in plot_artifact),
+            )
+            ok, detail = verify_artifacts(
+                plot_artifact[0], plot_artifact[1], plot_artifact[2], 2
+            )
+            check("cli.plot.verify", ok, "; ".join(detail))
+        check(
+            "cli.plot.progress",
+            "# overlay,status=done" in plot_stderr.getvalue(),
+        )
+
+        # `--plot` con valor en captura -> error 2.
+        bad_stderr = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(bad_stderr):
+            bad_rc = main(
+                [
+                    "--from-file",
+                    str(fixture),
+                    "--output-dir",
+                    str(out / "cli-bad"),
+                    "--track",
+                    "exotic",
+                    "--plot",
+                    "foo.svg",
+                ]
+            )
+        check("cli.plot.value", bad_rc == 2, str(bad_rc))
+
+        if "exotic" in generated:
+            txt, overlay_path = generated["exotic"]
+            broken_overlay = out / "broken-overlay.svg"
+            broken_overlay.write_text(
+                overlay_path.read_text(encoding="utf-8").replace(
+                    f'id="{OVERLAY_GROUP_ID}"', 'id="wrong-group"'
+                ),
+                encoding="utf-8",
+            )
+            ok, _ = verify_artifacts(txt, broken_overlay, None, 2, report=False)
+            check("verify.rejects_group", not ok)
+
+            broken_txt = out / "broken.txt"
+            broken_txt.write_text(
+                txt.read_text(encoding="utf-8")
+                + "t,target_linear_speed,target_angular_speed\n",
+                encoding="utf-8",
+            )
+            ok, _ = verify_artifacts(broken_txt, overlay_path, None, 2, report=False)
+            check("verify.rejects_control", not ok)
+
+            overlay_text = overlay_path.read_text(encoding="utf-8")
+            check(
+                "panel.no_visible_d33",
+                "D33 PASS" not in overlay_text and "D33 FAIL" not in overlay_text,
+            )
+            check(
+                "panel.no_threshold_note",
+                "verde: dentro de umbral" not in overlay_text,
+            )
+            check(
+                "panel.no_footer_note",
+                "fondo: pista" not in overlay_text,
+            )
+            background = re.search(
+                r'<rect class="overlay-background"[^>]*/>\s*', overlay_text
+            )
+            check("verify.mutation_background", background is not None)
+            if background:
+                moved = overlay_text.replace(background.group(0), "", 1)
+                moved = moved.replace(
+                    f'id="{OVERLAY_GROUP_ID}"',
+                    background.group(0) + f'id="{OVERLAY_GROUP_ID}"',
+                    1,
+                )
+                broken_background = out / "broken-background.svg"
+                broken_background.write_text(moved, encoding="utf-8")
+                ok, _ = verify_artifacts(
+                    txt, broken_background, None, 2, report=False
+                )
+                check("verify.rejects_background_order", not ok)
+
+            # Calidad: caso todo PASS, mixto y opacidad ausente/wrong.
+            pass_text = overlay_text.replace(
+                "f43e-quality-fail", "f43e-quality-pass"
+            )
+            pass_text = pass_text.replace('data-d33="fail"', 'data-d33="pass"', 1)
+            pass_path = out / "quality-pass-overlay.svg"
+            pass_path.write_text(pass_text, encoding="utf-8")
+            ok, detail = verify_artifacts(txt, pass_path, None, 2, report=False)
+            check("verify.panel_quality_pass", ok, "; ".join(detail))
+
+            mixed_text = pass_text.replace(
+                "f43e-quality-pass", "f43e-quality-fail", 1
+            )
+            mixed_text = mixed_text.replace(
+                'data-d33="pass"', 'data-d33="fail"', 1
+            )
+            mixed_path = out / "quality-mixed-overlay.svg"
+            mixed_path.write_text(mixed_text, encoding="utf-8")
+            ok, detail = verify_artifacts(txt, mixed_path, None, 2, report=False)
+            check("verify.panel_quality_mixed", ok, "; ".join(detail))
+
+            no_style_text = re.sub(
+                r'<style id="f43e-track-opacity".*?</style>',
+                "",
+                overlay_text,
+                flags=re.DOTALL,
+            )
+            no_style_path = out / "no-opacity-overlay.svg"
+            no_style_path.write_text(no_style_text, encoding="utf-8")
+            ok, _ = verify_artifacts(txt, no_style_path, None, 2, report=False)
+            check("verify.rejects_no_opacity", not ok)
+
+            wrong_opacity_path = out / "wrong-opacity-overlay.svg"
+            wrong_opacity_path.write_text(
+                overlay_text.replace("opacity: 0.55", "opacity: 0.9", 1),
+                encoding="utf-8",
+            )
+            ok, _ = verify_artifacts(
+                txt, wrong_opacity_path, None, 2, report=False
+            )
+            check("verify.rejects_wrong_opacity", not ok)
+
+            # Anti-solape: peor caso 999.9 / 999.9 mm y anchura forzada.
+            ajuste_pattern = re.compile(
+                r'(>ajuste línea/pose</text>\s*<text[^>]*data-width=")'
+                r'[^"]*("[^>]*>)[^<]*(</text>)'
+            )
+            worst_value = "999.9 / 999.9 mm"
+            worst_width = len(worst_value) * 24.0 * 0.6
+            worst_text = ajuste_pattern.sub(
+                lambda match: (
+                    match.group(1)
+                    + f"{worst_width:.1f}"
+                    + match.group(2)
+                    + worst_value
+                    + match.group(3)
+                ),
+                overlay_text,
+                count=1,
+            )
+            check("panel.mutation_worst", worst_text != overlay_text)
+            worst_path = out / "worst-overlap-overlay.svg"
+            worst_path.write_text(worst_text, encoding="utf-8")
+            ok, detail = verify_artifacts(txt, worst_path, None, 2, report=False)
+            check("verify.panel_no_overlap_worst", ok, "; ".join(detail))
+
+            overlap_text = ajuste_pattern.sub(
+                lambda match: (
+                    match.group(1)
+                    + '400.0'
+                    + match.group(2)
+                    + worst_value
+                    + match.group(3)
+                ),
+                overlay_text,
+                count=1,
+            )
+            overlap_path = out / "forced-overlap-overlay.svg"
+            overlap_path.write_text(overlap_text, encoding="utf-8")
+            ok, _ = verify_artifacts(txt, overlap_path, None, 2, report=False)
+            check("verify.rejects_overlap", not ok)
+
+            if plot_artifact is not None:
+                broken_plot = out / "broken-plot.svg"
+                broken_plot.write_text(
+                    plot_artifact[2].read_text(encoding="utf-8").replace(
+                        "</svg>", "nan</svg>"
+                    ),
+                    encoding="utf-8",
+                )
+                ok, _ = verify_artifacts(
+                    txt, overlay_path, broken_plot, 2, report=False
+                )
+                check("verify.rejects_nan", not ok)
+
+    if failures:
+        print(f"robotracer_overlay self-test: FAIL ({cases - len(failures)}/{cases})")
+        for failure in failures:
+            print(f"  - {failure}")
+        return 1
+    print(f"robotracer_overlay self-test: PASS ({cases}/{cases})")
+    return 0
+
+
+# ── CLI ─────────────────────────────────────────────────────────────────────
+def _parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Captura y filtra odometria y dibuja overlays sobre la pista."
+    )
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--from-file", type=Path, help="volcado ya grabado (offline)")
+    source.add_argument("--port", help=f"puerto serie (defecto {DEFAULT_PORT})")
+    parser.add_argument(
+        "--baud", type=int, choices=SUPPORTED_BAUDS, default=DEFAULT_BAUD
+    )
+    track_group = parser.add_mutually_exclusive_group()
+    track_group.add_argument(
+        "--track", choices=(track_config.PROFILE_OPR, track_config.PROFILE_EXOTIC)
+    )
+    track_group.add_argument("--svg", type=Path)
+    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
+    parser.add_argument("--timeout", type=float, default=180.0)
+    parser.add_argument("--idle-timeout", type=float, default=5.0)
+    parser.add_argument(
+        "--plot",
+        nargs="?",
+        const=True,
+        default=False,
+        help="genera tambien -plot.svg (en captura, sin valor)",
+    )
+    parser.add_argument(
+        "--quiet", action="store_true", help="silencia el progreso por stderr"
+    )
+    parser.add_argument("--self-test", action="store_true")
+    parser.add_argument(
+        "--verify-artifacts",
+        nargs=2,
+        metavar=("TXT", "OVERLAY"),
+        help="valida un .txt y su overlay (--plot PLOT opcional)",
+    )
+    parser.add_argument("--min-rows", type=int, default=2)
+    return parser.parse_args(argv)
+
+
+def _run(args: argparse.Namespace) -> int:
+    if args.verify_artifacts:
+        txt, overlay_path = (Path(item) for item in args.verify_artifacts)
+        if args.plot is True:
+            print(
+                "--plot requiere una ruta con --verify-artifacts",
+                file=sys.stderr,
+            )
+            return 2
+        plot_path = Path(args.plot) if args.plot else None
+        required = [txt, overlay_path] + ([plot_path] if plot_path else [])
+        missing = [str(path) for path in required if not path.exists()]
+        if missing:
+            print(f"faltan artefactos: {', '.join(missing)}", file=sys.stderr)
+            return 2
+        ok, _ = verify_artifacts(
+            txt, overlay_path, plot_path, max(1, args.min_rows)
+        )
+        return 0 if ok else 1
+
+    if args.plot not in (False, True):
+        print("--plot no acepta valor en captura", file=sys.stderr)
+        return 2
+    with_plot = args.plot is True
+    progress = Progress(quiet=args.quiet)
+
+    label = resolve_label(args.track, args.svg)
+    svg = resolve_svg(args.track, args.svg)
+    if not svg.exists():
+        print(f"no existe el SVG de pista: {svg}", file=sys.stderr)
+        return 2
+
+    overlay = OverlayFilter()
+    mode = "file" if args.from_file is not None else "serial"
+    try:
+        if args.from_file is not None:
+            if not args.from_file.exists():
+                print(f"no existe el fichero: {args.from_file}", file=sys.stderr)
+                return 2
+            stop = capture_file(args.from_file, overlay, progress)
+        else:
+            port = args.port or DEFAULT_PORT
+            stop = capture_serial(
+                port,
+                args.baud,
+                args.timeout,
+                args.idle_timeout,
+                overlay,
+                progress,
+            )
+    except KeyboardInterrupt:
+        if overlay.rows == 0:
+            print("# overlay,status=interrupted,rows=0", file=sys.stderr)
+            return 130
+        stop = STOP_INTERRUPT
+    except (OSError, ValueError) as error:
+        print(f"error de captura: {error}", file=sys.stderr)
+        return 2
+
+    progress.captured(overlay, stop)
+    if overlay.rows == 0:
+        print(
+            f"# overlay,status=empty,stop={stop},rows=0",
+            file=sys.stderr,
+        )
+        return 2 if stop == STOP_IO_ERROR else 3
+
+    timestamp, txt, overlay_path, plot_path = pick_names(
+        args.output_dir, label, datetime.now(), with_plot=with_plot
+    )
+    try:
+        atomic_write(txt, filtered_text(overlay.kept, mode, label))
+        progress.rendering()
+        render_artifacts(
+            txt, svg, label, timestamp, overlay_path, plot_path
+        )
+    except (OSError, ValueError) as error:
+        print(f"error de render: {error}", file=sys.stderr)
+        return 2
+    progress.done()
+    quality = "fail"
+    try:
+        match = re.search(
+            r'data-d33="(pass|fail)"',
+            overlay_path.read_text(encoding="utf-8", errors="replace"),
+        )
+        if match:
+            quality = match.group(1)
+    except OSError:
+        pass
+
+    print(
+        f"# overlay,status=ok,track={label},stop={stop},rows={overlay.rows},"
+        f"quality={quality},txt={txt},overlay={overlay_path},"
+        f"plot={plot_path or '-'}"
+    )
+    return 130 if stop == STOP_INTERRUPT else 0
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    args = _parse_args(argv)
+    if args.self_test:
+        return _selftest()
+    if not args.verify_artifacts and args.from_file is None and args.port is None:
+        args.port = DEFAULT_PORT
+    try:
+        return _run(args)
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())
