@@ -1,0 +1,11 @@
+# S2 revalidado desde raw existente con parser corregido
+# raw: evidence/dashboard/F2/S2/exotic-20261208-203700-raw.txt
+# commit: a40550b
+# fecha: 2026-12-08T20:51:58+01:00
+$ python3 tools/robotracer_overlay.py --from-file evidence/dashboard/F2/S2/exotic-20261208-203700-raw.txt --track exotic --output-dir /tmp/opencode/f2-s2-fix --png --split
+# overlay,status=ok,track=exotic,stop=eof,rows=1976,quality=fail,dashboard=/tmp/opencode/f2-s2-fix/exotic-20261208-205105-dashboard.svg,dashboard_png=/tmp/opencode/f2-s2-fix/exotic-20261208-205105-dashboard.png,split=/tmp/opencode/f2-s2-fix/exotic-20261208-205105-panels,txt=/tmp/opencode/f2-s2-fix/exotic-20261208-205105.txt,overlay=/tmp/opencode/f2-s2-fix/exotic-20261208-205105-overlay.svg,plot=-
+# quality=fail del overlay aceptado por el usuario (waiver); el dashboard debe pasar con 9 paneles.
+$ python3 tools/robotracer_overlay.py --verify-artifacts /tmp/opencode/f2-s2-fix/exotic-20261208-205105.txt /tmp/opencode/f2-s2-fix/exotic-20261208-205105-overlay.svg --min-rows 100 --dashboard /tmp/opencode/f2-s2-fix/exotic-20261208-205105-dashboard.svg --split-dir /tmp/opencode/f2-s2-fix/exotic-20261208-205105-panels --png
+VERIFY: PASS (42 checks, rows=1976, txt=/tmp/opencode/f2-s2-fix/exotic-20261208-205105.txt, overlay=/tmp/opencode/f2-s2-fix/exotic-20261208-205105-overlay.svg, plot=-)
+# verify rc=0
+# result: PASS; data-panels=9 (battery+pwm incluidos)

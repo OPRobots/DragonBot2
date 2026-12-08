@@ -7,12 +7,18 @@ odometría); el volcado crudo no se versiona.
 ## Nombres y directorio
 
 - Directorio por defecto: `source_code/evidence/overlays/` (`--output-dir`).
-- Por defecto se escriben **dos** ficheros por captura con
+- Por defecto se escriben **tres** ficheros por captura con
   `<pista>-<YYYYMMDD-HHMMSS>`:
   - `<pista>-<YYYYMMDD-HHMMSS>.txt` — odometría filtrada.
   - `<pista>-<YYYYMMDD-HHMMSS>-overlay.svg` — pista real + trayectorias.
+  - `<pista>-<YYYYMMDD-HHMMSS>-dashboard.svg` — dashboard de todos los bloques
+    (`tools/plot_debug_dashboard.py`; ver `source_code/evidence/dashboard/`).
 - Con `--plot` se añade `<pista>-<YYYYMMDD-HHMMSS>-plot.svg` (lienzo limpio).
   Sin `--plot`, el resumen imprime `plot=-` y el nombre del plot no se reserva.
+- `--no-dashboard` omite el dashboard y deja solo `.txt` + overlay. `--split`
+  añade `<pista>-<YYYYMMDD-HHMMSS>-panels/` (un SVG por panel); `--png` añade
+  `-dashboard.png` y los PNG de `--split`; `--raw` guarda el volcado completo en
+  `<pista>-<YYYYMMDD-HHMMSS>-raw.txt`; `--max-points N` limita el combinado.
 - `<pista>` es `opr`, `exotic` o `custom` (`--svg` con perfil desconocido).
 - El timestamp es local y se avanza un segundo si colisiona alguno de los
   ficheros que se van a escribir (no se usa sufijo `-2`).
@@ -26,7 +32,11 @@ odometría); el volcado crudo no se versiona.
   opr/exotic) y atenúa el trazo blanco del SVG base con
   `<style id="f43e-track-opacity">` al 55 %. El `plot` no cambia.
 - El resumen stdout añade `quality=pass|fail`, derivado de `data-d33` (los 4
-  criterios de CALIDAD), para que panel y resumen no se contradigan.
+  criterios de CALIDAD), para que panel y resumen no se contradigan. Antes de
+  `txt` inserta `dashboard=<ruta|->,dashboard_png=<ruta|->,split=<dir|->`;
+  `txt`/`overlay`/`plot` conservan su orden y `plot` sigue siendo el último.
+  Un fallo del dashboard deja `.txt`/overlay escritos, imprime
+  `# dashboard,status=error,...` y sale con código 4.
 
 ## Feedback
 

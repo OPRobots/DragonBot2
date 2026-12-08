@@ -1,0 +1,57 @@
+Processing custom_STM32F405RGT6 (platform: ststm32; board: genericSTM32F405RG; framework: libopencm3)
+--------------------------------------------------------------------------------
+Verbose mode can be enabled via `-v, --verbose` option
+CONFIGURATION: https://docs.platformio.org/page/boards/ststm32/genericSTM32F405RG.html
+PLATFORM: ST STM32 (16.1.0) > STM32F405RG (128k RAM. 1024k Flash)
+HARDWARE: STM32F405RGT6 168MHz, 128KB RAM, 896KB Flash
+DEBUG: Current (stlink) External (blackmagic, jlink, stlink)
+PACKAGES: 
+ - framework-libopencm3 @ 1.10000.200730 (1.0.0) 
+ - toolchain-gccarmnoneeabi @ 1.70201.0 (7.2.1)
+LDF: Library Dependency Finder -> https://bit.ly/configure-pio-ldf
+LDF Modes: Finder ~ chain, Compatibility ~ soft
+Found 1 compatible libraries
+Scanning dependencies...
+Dependency Graph
+|-- lsm6dsr_reg
+Building in release mode
+Compiling .pio/build/custom_STM32F405RGT6/src/battery.o
+Compiling .pio/build/custom_STM32F405RGT6/src/bmp280.o
+Compiling .pio/build/custom_STM32F405RGT6/src/buttons.o
+Compiling .pio/build/custom_STM32F405RGT6/src/calibrations.o
+Compiling .pio/build/custom_STM32F405RGT6/src/config.o
+Compiling .pio/build/custom_STM32F405RGT6/src/control.o
+Compiling .pio/build/custom_STM32F405RGT6/src/debug.o
+Compiling .pio/build/custom_STM32F405RGT6/src/delay.o
+Compiling .pio/build/custom_STM32F405RGT6/src/dragrace.o
+src/bmp280.c:23:13: warning: 'bmp280_write_reg' defined but not used [-Wunused-function]
+ static void bmp280_write_reg(uint8_t reg, uint8_t value) {
+             ^~~~~~~~~~~~~~~~
+Compiling .pio/build/custom_STM32F405RGT6/src/eeprom.o
+Compiling .pio/build/custom_STM32F405RGT6/src/encoders.o
+Compiling .pio/build/custom_STM32F405RGT6/src/kinematics.o
+Compiling .pio/build/custom_STM32F405RGT6/src/leds.o
+Compiling .pio/build/custom_STM32F405RGT6/src/linefollower.o
+Compiling .pio/build/custom_STM32F405RGT6/src/lsm6dsr.o
+Compiling .pio/build/custom_STM32F405RGT6/src/main.o
+Compiling .pio/build/custom_STM32F405RGT6/src/menu.o
+Compiling .pio/build/custom_STM32F405RGT6/src/menu_configs.o
+Compiling .pio/build/custom_STM32F405RGT6/src/menu_run.o
+Compiling .pio/build/custom_STM32F405RGT6/src/motors.o
+Compiling .pio/build/custom_STM32F405RGT6/src/odometry.o
+Compiling .pio/build/custom_STM32F405RGT6/src/rc5.o
+Compiling .pio/build/custom_STM32F405RGT6/src/robotracer.o
+Compiling .pio/build/custom_STM32F405RGT6/src/sensors.o
+Compiling .pio/build/custom_STM32F405RGT6/src/setup.o
+Compiling .pio/build/custom_STM32F405RGT6/src/sram.o
+Compiling .pio/build/custom_STM32F405RGT6/src/sys_tick.o
+src/robotracer.c:10:13: warning: 'robotracer_mark_left_rising' defined but not used [-Wunused-function]
+ static bool robotracer_mark_left_rising(void) {
+             ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+Linking .pio/build/custom_STM32F405RGT6/firmware.elf
+Checking size .pio/build/custom_STM32F405RGT6/firmware.elf
+Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
+RAM:   [=         ]   5.5% (used 7220 bytes from 131072 bytes)
+Flash: [=         ]   6.4% (used 58792 bytes from 917504 bytes)
+Building .pio/build/custom_STM32F405RGT6/firmware.bin
+========================= [SUCCESS] Took 0.68 seconds =========================

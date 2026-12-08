@@ -5,6 +5,7 @@
 | Slug | Tipo | Fase | Estado | Creado | Actualizado | Documento | Resumen |
 |---|---|---|---|---|---|---|---|
 | track_overlays | feature | F2 | closed | 2026-12-08 | 2026-12-08 | [features/track_overlays/ROADMAP.md](features/track_overlays/ROADMAP.md) | Ingesta serie del log de odometría y overlays SVG sobre las pistas opr/exotic. |
+| debug_dashboard | feature | F2 | closed | 2026-12-08 | 2026-12-08 | [features/debug_dashboard/ROADMAP.md](features/debug_dashboard/ROADMAP.md) | Un único entrypoint que captura/lee el volcado de debug y genera, además del overlay, un dashboard SVG/PNG de todos los bloques. |
 | robotracer_map | feature | F0 | planned | 2026-11-20 | 2026-11-20 | [features/robotracer_map/ROADMAP.md](features/robotracer_map/ROADMAP.md) | Mapa de Robotracer |
 | pid_tuning | feature | F4 | active | 2026-10-16 | 2026-11-20 | [features/pid_tuning/ROADMAP.md](features/pid_tuning/ROADMAP.md) | Ajuste de velocidad lineal y posición de línea por estrategia. |
 | odometry | feature | F4 | active | 2026-10-15 | 2026-11-20 | [features/odometry/ROADMAP.md](features/odometry/ROADMAP.md) | Fusión encoder+gyro con EKF y calibración de geometría para pose fiable. |

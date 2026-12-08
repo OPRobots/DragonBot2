@@ -31,12 +31,14 @@ import math
 import os
 import re
 import select
+import shutil
 import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ET
 from collections import deque
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional, Sequence
@@ -45,6 +47,8 @@ TOOLS_DIR = Path(__file__).resolve().parent
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
+import debug_log  # noqa: E402
+import plot_debug_dashboard  # noqa: E402
 import track_config  # noqa: E402
 from parse_odometry_log import _header_kind, parse  # noqa: E402
 from plot_odometry_track import (  # noqa: E402
@@ -89,6 +93,7 @@ class OverlayFilter:
         self.pre_roll: deque[str] = deque(maxlen=PRE_ROLL_LIMIT)
         self.started = False
         self.kept: list[str] = []
+        self.raw: list[str] = []
         self.lines = 0
         self.bytes = 0
         self.header: Optional[list[str]] = None
@@ -106,6 +111,7 @@ class OverlayFilter:
         stripped = line.strip()
         if not stripped:
             return False
+        self.raw.append(line)
         self.lines += 1
 
         if not self.started:
@@ -375,12 +381,33 @@ def capture_file(
 
 
 # ── Nombres y escritura atomica ─────────────────────────────────────────────
-def pick_names(
-    output_dir: Path, label: str, now: datetime, with_plot: bool = False
-) -> tuple[str, Path, Path, Optional[Path]]:
-    """Devuelve (timestamp, txt, overlay, plot) sin colisiones.
+@dataclass(frozen=True)
+class ArtifactPaths:
+    timestamp: str
+    txt: Path
+    overlay: Path
+    plot: Optional[Path]
+    raw: Optional[Path]
+    dashboard: Optional[Path]
+    dashboard_png: Optional[Path]
+    panels_dir: Optional[Path]
 
-    Con `with_plot=False` el plot no se reserva y se devuelve `None`.
+
+def pick_names(
+    output_dir: Path,
+    label: str,
+    now: datetime,
+    *,
+    with_plot: bool = False,
+    with_raw: bool = False,
+    with_dashboard: bool = True,
+    with_png: bool = False,
+    with_split: bool = False,
+) -> ArtifactPaths:
+    """Devuelve los nombres sin colisiones para todos los artefactos pedidos.
+
+    La colision avanza el timestamp un segundo mientras exista cualquiera de los
+    artefactos solicitados (incluido el directorio de paneles).
     """
     stamp = now
     while True:
@@ -389,10 +416,39 @@ def pick_names(
         txt = Path(f"{base}.txt")
         overlay = Path(f"{base}-overlay.svg")
         plot = Path(f"{base}-plot.svg") if with_plot else None
-        candidates = (txt, overlay) if plot is None else (txt, overlay, plot)
+        raw = Path(f"{base}-raw.txt") if with_raw else None
+        dashboard = Path(f"{base}-dashboard.svg") if with_dashboard else None
+        dashboard_png = (
+            Path(f"{base}-dashboard.png") if with_dashboard and with_png else None
+        )
+        panels_dir = Path(f"{base}-panels") if with_split else None
+        candidates = [
+            path
+            for path in (txt, overlay, plot, raw, dashboard, dashboard_png, panels_dir)
+            if path is not None
+        ]
         if not any(path.exists() for path in candidates):
-            return timestamp, txt, overlay, plot
+            return ArtifactPaths(
+                timestamp=timestamp,
+                txt=txt,
+                overlay=overlay,
+                plot=plot,
+                raw=raw,
+                dashboard=dashboard,
+                dashboard_png=dashboard_png,
+                panels_dir=panels_dir,
+            )
         stamp += timedelta(seconds=1)
+
+
+def display_timestamp(timestamp: str) -> str:
+    """Convierte `YYYYMMDD-HHMMSS` al formato visible `YYYY-MM-DD HH:MM:SS`."""
+    try:
+        return datetime.strptime(timestamp, "%Y%m%d-%H%M%S").strftime(
+            "%Y-%m-%d %H:%M:%S"
+        )
+    except ValueError:
+        return timestamp
 
 
 def atomic_write(path: Path, content: str) -> None:
@@ -510,6 +566,10 @@ def verify_artifacts(
     plot_path: Optional[Path],
     min_rows: int,
     report: bool = True,
+    *,
+    dashboard: Optional[Path] = None,
+    split_dir: Optional[Path] = None,
+    png: bool = False,
 ) -> tuple[bool, list[str]]:
     failures: list[str] = []
     checks = 0
@@ -987,6 +1047,199 @@ def verify_artifacts(
         )
         check("plot.polylines", plot_polylines == 3, f"{plot_polylines} != 3")
 
+    # F1: dashboard combinado, split y PNG.
+    panels: list[str] = []
+    panel_order = plot_debug_dashboard.PANEL_ORDER
+    panel_titles = plot_debug_dashboard.PANEL_TITLES
+    max_dashboard_bytes = plot_debug_dashboard.DASHBOARD_MAX_BYTES
+    if dashboard is not None:
+        dashboard_text = dashboard.read_text(encoding="utf-8", errors="replace")
+        check("dashboard.no_nan", not _has_nan(dashboard_text))
+        try:
+            dashboard_root = ET.parse(dashboard).getroot()
+            dashboard_parses = _tag(dashboard_root) == "svg"
+        except ET.ParseError as error:
+            dashboard_root = None
+            dashboard_parses = False
+            failures.append(f"dashboard.parse: {error}")
+        check("dashboard.parse", dashboard_parses)
+        attributes = dashboard_root.attrib if dashboard_root is not None else {}
+        panels = [panel for panel in attributes.get("data-panels", "").split(",") if panel]
+        blocks = [kind for kind in attributes.get("data-blocks", "").split(",") if kind]
+        selected = [kind for kind in attributes.get("data-selected", "").split(",") if kind]
+        decimation = attributes.get("data-decimation", "")
+        points_value = _parse_numbers(attributes.get("data-points") or "")
+        check(
+            "dashboard.attrs",
+            attributes.get("data-dashboard") == "1"
+            and attributes.get("data-theme") == "dark"
+            and attributes.get("data-legend") == "outside"
+            and attributes.get("data-secondary-axis") == "none"
+            and bool(attributes.get("data-title"))
+            and bool(panels)
+            and set(panels) <= set(panel_order)
+            and bool(blocks)
+            and bool(selected)
+            and bool(decimation)
+            and points_value is not None
+            and len(points_value) == 1,
+            str(attributes.get("data-panels")),
+        )
+        text_values = (
+            {(element.text or "").strip() for element in dashboard_root.iter() if _tag(element) == "text"}
+            if dashboard_root is not None
+            else set()
+        )
+        check(
+            "dashboard.inventory",
+            all(
+                plot_debug_dashboard.KIND_LABELS.get(kind, kind) in dashboard_text
+                for kind in blocks
+            )
+            and "Muestras:" in dashboard_text
+            and "Decimación:" in dashboard_text,
+            str(blocks),
+        )
+        obligations: list[str] = []
+        if "control" in selected:
+            obligations.append("linear-speed")
+        if "control_debug" in selected:
+            obligations.append("pwm")
+        if "odometry" in selected:
+            obligations.extend(("pose", "heading"))
+        if "odometry_debug" in selected:
+            obligations.append("slip-gyro")
+        panels_ok = all(panel_titles.get(panel, "") in text_values for panel in panels)
+        panels_ok = panels_ok and all(panel in panels for panel in obligations)
+        if set(panels) != {"pose"}:
+            panels_ok = panels_ok and any("t (s)" in value for value in text_values)
+        check("dashboard.panels", panels_ok, str(panels))
+
+        units_ok = True
+        if {"linear-speed", "wheel-speed"} & set(panels):
+            units_ok = units_ok and "mm/s" in text_values
+        if {"angular-speed", "slip-gyro"} & set(panels):
+            units_ok = units_ok and "rad/s" in text_values
+        if "line-offset" in panels:
+            units_ok = units_ok and "line_offset (u; 80 u/sensor)" in text_values
+        if "battery" in panels:
+            units_ok = units_ok and ("V" in text_values or "mV" in text_values)
+        if "pwm" in panels:
+            units_ok = (
+                units_ok and "PWM" in text_values and "V" in text_values
+            )
+        if "heading" in panels:
+            units_ok = units_ok and "deg" in text_values
+        if "pose" in panels:
+            units_ok = (
+                units_ok
+                and "x (mm)" in text_values
+                and "y (mm)" in text_values
+            )
+        check("dashboard.units", units_ok)
+        check(
+            "dashboard.theme",
+            attributes.get("data-theme") == "dark"
+            and "#ffffff" not in dashboard_text.lower(),
+        )
+        title_value = attributes.get("data-title", "")
+        check(
+            "dashboard.title",
+            title_value.startswith("Debug Dashboard:") and "·" in title_value,
+            title_value,
+        )
+        check(
+            "dashboard.legend",
+            attributes.get("data-legend") == "outside"
+            and "↓" in dashboard_text
+            and "↑" in dashboard_text
+            and "x̄" in dashboard_text,
+        )
+        check(
+            "dashboard.secondary_axis",
+            attributes.get("data-secondary-axis") == "none"
+            and "distancia (m)" not in dashboard_text,
+        )
+
+        decimation_ok = "Decimación" in dashboard_text
+        if decimation != "none" and points_value:
+            decimation_ok = decimation_ok and points_value[0] <= int(decimation) + 2
+        check("dashboard.decimation", decimation_ok, str(decimation))
+        events_ok = attributes.get("data-events") != "1" or (
+            "START" in dashboard_text and "END" in dashboard_text
+        )
+        check("dashboard.events", events_ok)
+        check(
+            "dashboard.size",
+            dashboard.stat().st_size <= max_dashboard_bytes,
+            str(dashboard.stat().st_size),
+        )
+        if png:
+            png_path = dashboard.with_suffix(".png")
+            check(
+                "dashboard.png",
+                png_path.exists()
+                and png_path.stat().st_size > 0
+                and png_path.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+                and png_path.read_bytes()[25] == 2,
+            )
+
+    if split_dir is not None:
+        split_ok = split_dir.is_dir()
+        if split_ok:
+            split_files = {path.stem for path in split_dir.glob("*.svg")}
+            split_ok = split_files == set(panels)
+        check("split.dir", split_ok, str(split_dir))
+        split_svg_ok = split_ok
+        split_png_ok = split_ok
+        for panel in panels:
+            path = split_dir / f"{panel}.svg"
+            try:
+                split_root = ET.parse(path).getroot()
+                split_parses = _tag(split_root) == "svg"
+            except (ET.ParseError, OSError):
+                split_root = None
+                split_parses = False
+            split_text = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
+            split_values = (
+                {(element.text or "").strip() for element in split_root.iter() if _tag(element) == "text"}
+                if split_root is not None
+                else set()
+            )
+            axis_label = "x (mm)" if panel == "pose" else "t (s)"
+            split_svg_ok = (
+                split_svg_ok
+                and split_parses
+                and (split_root.get("data-panel") if split_root is not None else None) == panel
+                and (split_root.get("data-theme") if split_root is not None else None) == "dark"
+                and (split_root.get("data-legend") if split_root is not None else None) == "outside"
+                and (
+                    split_root.get("data-secondary-axis")
+                    if split_root is not None
+                    else None
+                )
+                == "none"
+                and (
+                    split_root.get("data-title", "") if split_root is not None else ""
+                ).startswith("Debug Dashboard:")
+                and panel_titles.get(panel, "") in split_values
+                and axis_label in split_values
+                and "distancia (m)" not in split_text
+                and "↓" in split_text
+                and "↑" in split_text
+                and not _has_nan(split_text)
+            )
+            if png:
+                png_panel = path.with_suffix(".png")
+                split_png_ok = (
+                    split_png_ok
+                    and png_panel.exists()
+                    and png_panel.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+                )
+        check("split.svg", split_svg_ok)
+        if png:
+            check("split.png", split_png_ok)
+
     if failures:
         if report:
             print(f"VERIFY: FAIL ({len(failures)}/{checks})")
@@ -1041,6 +1294,27 @@ def fixture_text() -> str:
         "60.000,78.480,3.927,2.292,1308.000,50.000,0.000,0.000",
     ]
     circle = _circle_rows()
+    control_debug_header = (
+        "t,target_linear_speed,ideal_linear_speed,measured_linear_speed,"
+        "left_measured_linear_speed,right_measured_linear_speed,"
+        "ideal_angular_speed,measured_angular_speed,pwm_left,pwm_right,"
+        "angular_voltage,line_offset,battery_voltage"
+    )
+    control_debug_rows = [
+        "0.000,900.000,900.000,880.000,430.000,440.000,0.000,0.000,"
+        "400,410,2.500,10.000,12.000",
+        "20.000,900.000,900.000,890.000,435.000,445.000,0.000,0.000,"
+        "405,415,2.520,11.000,12.000",
+        "40.000,900.000,900.000,900.000,440.000,450.000,0.000,0.000,"
+        "410,420,2.540,12.000,12.000",
+    ]
+    macroarray_header = (
+        "t,mark0,mark1,mark2,mark3,mark_left,mark_right,phase,mm,battery_mv,thr2,thr3"
+    )
+    macroarray_rows = [
+        "0,0,0,0,0,1,0,0,0,11800,700,650",
+        "40,0,0,0,0,1,0,0,40,11800,700,650",
+    ]
     parts = [
         "# capture,source=serial,mode=file,track=exotic,tool_version=1",
         "# dump,begin,reason=menu,sram_kb=32",
@@ -1051,6 +1325,10 @@ def fixture_text() -> str:
         *short_block,
         odometry_header,
         *circle,
+        control_debug_header,
+        *control_debug_rows,
+        macroarray_header,
+        *macroarray_rows,
         f"# dump,end,rows={len(circle)}",
     ]
     return "\n".join(parts) + "\n"
@@ -1078,6 +1356,18 @@ def _selftest() -> int:
     check(
         "filter.no_control",
         not any("target_linear_speed" in line for line in overlay.kept),
+    )
+    check(
+        "filter.raw_control",
+        any("target_linear_speed" in line for line in overlay.raw),
+    )
+    check(
+        "filter.raw_macro",
+        any(line.startswith("t,mark0") for line in overlay.raw),
+    )
+    check(
+        "filter.kept_no_macro",
+        not any(line.startswith("t,mark0") for line in overlay.kept),
     )
     check(
         "filter.keeps_comments",
@@ -1108,19 +1398,49 @@ def _selftest() -> int:
     with tempfile.TemporaryDirectory() as folder:
         out = Path(folder)
         now = datetime(2026, 1, 2, 3, 4, 5)
-        ts1, txt1, overlay1, plot1 = pick_names(out, "exotic", now)
-        check("names.timestamp", ts1 == "20260102-030405", ts1)
-        check("names.no_plot_default", plot1 is None)
-        txt1.write_text("x", encoding="utf-8")
-        ts2, txt2, overlay2, plot2 = pick_names(out, "exotic", now)
-        check("names.collision", ts2 == "20260102-030406", ts2)
-        check("names.txt", txt2.name == "exotic-20260102-030406.txt", txt2.name)
-        check("names.overlay", overlay2.name.endswith("-overlay.svg"), overlay2.name)
-        check("names.no_plot_collision", plot2 is None)
-        ts3, _txt3, _overlay3, plot3 = pick_names(
-            out, "exotic", now, with_plot=True
+        paths1 = pick_names(out, "exotic", now)
+        check("names.timestamp", paths1.timestamp == "20260102-030405", paths1.timestamp)
+        check("names.no_plot_default", paths1.plot is None)
+        check("names.dashboard_default", paths1.dashboard is not None)
+        check("names.png_default", paths1.dashboard_png is None)
+        check("names.raw_default", paths1.raw is None)
+        paths1.txt.write_text("x", encoding="utf-8")
+        paths2 = pick_names(out, "exotic", now)
+        check("names.collision", paths2.timestamp == "20260102-030406", paths2.timestamp)
+        check(
+            "names.txt",
+            paths2.txt.name == "exotic-20260102-030406.txt",
+            paths2.txt.name,
         )
-        check("names.plot_opt_in", plot3 is not None and ts3 == "20260102-030406")
+        check("names.overlay", paths2.overlay.name.endswith("-overlay.svg"), paths2.overlay.name)
+        check("names.no_plot_collision", paths2.plot is None)
+        paths3 = pick_names(out, "exotic", now, with_plot=True)
+        check(
+            "names.plot_opt_in",
+            paths3.plot is not None and paths3.timestamp == "20260102-030406",
+        )
+        paths4 = pick_names(
+            out,
+            "exotic",
+            now,
+            with_raw=True,
+            with_png=True,
+            with_split=True,
+        )
+        check(
+            "names.all",
+            paths4.raw is not None
+            and paths4.dashboard is not None
+            and paths4.dashboard_png is not None
+            and paths4.panels_dir is not None
+            and paths4.dashboard.name.endswith("-dashboard.svg")
+            and paths4.dashboard_png.name.endswith("-dashboard.png")
+            and paths4.panels_dir.name.endswith("-panels"),
+        )
+        # La colision considera tambien el directorio de paneles.
+        paths4.panels_dir.mkdir()
+        paths5 = pick_names(out, "exotic", now, with_split=True)
+        check("names.collision_panels", paths5.timestamp == "20260102-030407", paths5.timestamp)
 
     # 4) Seleccion de pista y etiqueta.
     check("track.default", resolve_label(None, None) == "exotic")
@@ -1269,14 +1589,38 @@ def _selftest() -> int:
                 ]
             )
         check("cli.default.rc", cli_rc == 0, str(cli_rc))
-        check("cli.default.plot", "plot=-" in cli_stdout.getvalue())
-        check("cli.default.quality", "quality=fail" in cli_stdout.getvalue())
+        cli_summary = cli_stdout.getvalue()
+        check("cli.default.plot", "plot=-" in cli_summary)
+        check("cli.default.quality", "quality=fail" in cli_summary)
         check(
             "cli.default.count",
             len(list(cli_dir.glob("*.txt"))) == 1
-            and len(list(cli_dir.glob("*.svg"))) == 1,
+            and len(list(cli_dir.glob("*.svg"))) == 2
+            and len(list(cli_dir.glob("*.png"))) == 0,
+            f"txt={len(list(cli_dir.glob('*.txt')))} "
+            f"svg={len(list(cli_dir.glob('*.svg')))} "
+            f"png={len(list(cli_dir.glob('*.png')))}",
+        )
+        check(
+            "cli.default.dashboard",
+            "dashboard=" in cli_summary
+            and "dashboard_png=-" in cli_summary
+            and "split=-" in cli_summary,
+            cli_summary,
         )
         check("cli.quiet.stderr", cli_stderr.getvalue() == "", cli_stderr.getvalue())
+        dashboard_match = re.search(r"dashboard=([^,]+)", cli_summary)
+        if dashboard_match and dashboard_match.group(1) != "-":
+            ok, detail = verify_artifacts(
+                Path(re.search(r"txt=([^,]+)", cli_summary).group(1)),
+                Path(re.search(r"overlay=([^,]+)", cli_summary).group(1)),
+                None,
+                2,
+                dashboard=Path(dashboard_match.group(1)),
+            )
+            check("cli.default.verify_dashboard", ok, "; ".join(detail))
+        else:
+            check("cli.default.verify_dashboard", False, "dashboard=-")
 
         # CLI: `--plot` opt-in, con progreso y verify con plot.
         plot_dir = out / "cli-plot"
@@ -1336,6 +1680,417 @@ def _selftest() -> int:
                 ]
             )
         check("cli.plot.value", bad_rc == 2, str(bad_rc))
+
+        def run_cli(arguments):
+            stdout_buffer = io.StringIO()
+            stderr_buffer = io.StringIO()
+            with redirect_stdout(stdout_buffer), redirect_stderr(stderr_buffer):
+                code = main(arguments)
+            return code, stdout_buffer.getvalue(), stderr_buffer.getvalue()
+
+        def summary_path(summary, field, optional=False):
+            match = re.search(rf"{field}=([^,]+)", summary)
+            if match is None:
+                return None
+            value = match.group(1)
+            if optional and value == "-":
+                return None
+            return Path(value)
+
+        # CLI: --raw guarda el volcado completo; el .txt sigue filtrado.
+        raw_dir = out / "cli-raw"
+        raw_rc, raw_summary, _raw_err = run_cli(
+            [
+                "--from-file",
+                str(fixture),
+                "--output-dir",
+                str(raw_dir),
+                "--track",
+                "exotic",
+                "--raw",
+                "--no-dashboard",
+                "--quiet",
+            ]
+        )
+        check("cli.raw.rc", raw_rc == 0, str(raw_rc))
+        raw_txt = summary_path(raw_summary, "txt")
+        raw_path = raw_txt.with_name(raw_txt.stem + "-raw.txt") if raw_txt else None
+        check("cli.raw.file", raw_path is not None and raw_path.exists())
+        if raw_path is not None and raw_path.exists():
+            raw_text = raw_path.read_text(encoding="utf-8")
+            raw_filtered = raw_txt.read_text(encoding="utf-8")
+            check(
+                "cli.raw.control",
+                "target_linear_speed" in raw_text
+                and "target_linear_speed" not in raw_filtered,
+            )
+            check(
+                "cli.raw.macro",
+                "t,mark0" in raw_text and "t,mark0" not in raw_filtered,
+            )
+        else:
+            check("cli.raw.control", False)
+            check("cli.raw.macro", False)
+
+        # CLI: dashboard completo desde el fixture raw.
+        full_dir = out / "cli-full"
+        full_rc, full_summary, _full_err = run_cli(
+            [
+                "--from-file",
+                str(debug_log.FIXTURE),
+                "--output-dir",
+                str(full_dir),
+                "--track",
+                "exotic",
+                "--quiet",
+            ]
+        )
+        check("cli.full.rc", full_rc == 0, str(full_rc))
+        full_txt = summary_path(full_summary, "txt")
+        full_overlay = summary_path(full_summary, "overlay")
+        full_dashboard = summary_path(full_summary, "dashboard", optional=True)
+        full_panels = (
+            re.search(r'data-panels="([^"]*)"', full_dashboard.read_text(encoding="utf-8")).group(1)
+            if full_dashboard is not None and full_dashboard.exists()
+            else ""
+        )
+        check(
+            "cli.full.panels",
+            full_panels
+            == "pose,linear-speed,wheel-speed,angular-speed,line-offset,battery,pwm,slip-gyro,heading",
+            full_panels,
+        )
+        if full_txt and full_overlay and full_dashboard:
+            ok, detail = verify_artifacts(
+                full_txt, full_overlay, None, 2, dashboard=full_dashboard
+            )
+            check("cli.full.verify", ok, "; ".join(detail))
+        else:
+            check("cli.full.verify", False, "faltan artefactos")
+
+        # CLI: --split --png -> dashboard + 9 paneles SVG/PNG.
+        split_dir_out = out / "cli-split"
+        split_rc, split_summary, _split_err = run_cli(
+            [
+                "--from-file",
+                str(debug_log.FIXTURE),
+                "--output-dir",
+                str(split_dir_out),
+                "--track",
+                "exotic",
+                "--split",
+                "--png",
+                "--quiet",
+            ]
+        )
+        check("cli.split.rc", split_rc == 0, str(split_rc))
+        split_txt = summary_path(split_summary, "txt")
+        split_overlay = summary_path(split_summary, "overlay")
+        split_dashboard = summary_path(split_summary, "dashboard", optional=True)
+        split_png = summary_path(split_summary, "dashboard_png", optional=True)
+        split_panels_dir = summary_path(split_summary, "split", optional=True)
+        check(
+            "cli.split.names",
+            split_dashboard is not None
+            and split_png is not None
+            and split_panels_dir is not None
+            and split_png.name.endswith("-dashboard.png"),
+            split_summary,
+        )
+        if split_panels_dir is not None:
+            check(
+                "cli.split.count",
+                len(list(split_panels_dir.glob("*.svg"))) == 9
+                and len(list(split_panels_dir.glob("*.png"))) == 9,
+                str(split_panels_dir),
+            )
+            ok, detail = verify_artifacts(
+                split_txt,
+                split_overlay,
+                None,
+                2,
+                dashboard=split_dashboard,
+                split_dir=split_panels_dir,
+                png=True,
+            )
+            check("cli.split.verify", ok, "; ".join(detail))
+        else:
+            check("cli.split.count", False)
+            check("cli.split.verify", False)
+
+        # CLI: --no-dashboard -> solo .txt + overlay.
+        nodash_dir = out / "cli-nodash"
+        nodash_rc, nodash_summary, _nodash_err = run_cli(
+            [
+                "--from-file",
+                str(debug_log.FIXTURE),
+                "--output-dir",
+                str(nodash_dir),
+                "--track",
+                "exotic",
+                "--no-dashboard",
+                "--quiet",
+            ]
+        )
+        check("cli.nodash.rc", nodash_rc == 0, str(nodash_rc))
+        check(
+            "cli.nodash.summary",
+            "dashboard=-" in nodash_summary and "split=-" in nodash_summary,
+            nodash_summary,
+        )
+        check(
+            "cli.nodash.files",
+            bool(list(nodash_dir.glob("*.txt")))
+            and bool(list(nodash_dir.glob("*-overlay.svg")))
+            and not list(nodash_dir.glob("*-dashboard.svg"))
+            and not list(nodash_dir.glob("*-panels")),
+        )
+
+        # CLI: --from-file con un .txt filtrado -> aviso y paneles de odometria.
+        filtered_src = out / "cli-filtered-src"
+        filter_rc, filter_summary, _filter_err = run_cli(
+            [
+                "--from-file",
+                str(debug_log.FIXTURE),
+                "--output-dir",
+                str(filtered_src),
+                "--track",
+                "exotic",
+                "--no-dashboard",
+                "--quiet",
+            ]
+        )
+        filtered_txt = summary_path(filter_summary, "txt") if filter_rc == 0 else None
+        filtered_dir = out / "cli-filtered-rerun"
+        filtered_rc, filtered_summary, filtered_err = run_cli(
+            [
+                "--from-file",
+                str(filtered_txt),
+                "--output-dir",
+                str(filtered_dir),
+                "--track",
+                "exotic",
+                "--quiet",
+            ]
+        )
+        check("cli.filtered.rc", filtered_rc == 0, str(filtered_rc))
+        check("cli.filtered.warn", "filtered_input" in filtered_err, filtered_err)
+        filtered_dashboard = summary_path(filtered_summary, "dashboard", optional=True)
+        filtered_panels = (
+            re.search(
+                r'data-panels="([^"]*)"',
+                filtered_dashboard.read_text(encoding="utf-8"),
+            ).group(1)
+            if filtered_dashboard is not None and filtered_dashboard.exists()
+            else ""
+        )
+        check(
+            "cli.filtered.panels",
+            filtered_panels
+            == "pose,linear-speed,wheel-speed,angular-speed,line-offset,slip-gyro,heading",
+            filtered_panels,
+        )
+        if filtered_txt and filtered_dashboard:
+            ok, detail = verify_artifacts(
+                summary_path(filtered_summary, "txt"),
+                summary_path(filtered_summary, "overlay"),
+                None,
+                2,
+                dashboard=filtered_dashboard,
+            )
+            check("cli.filtered.verify", ok, "; ".join(detail))
+        else:
+            check("cli.filtered.verify", False, "faltan artefactos")
+
+        # CLI: fallo simulado del dashboard -> rc 4, artefactos previos intactos.
+        original_build = plot_debug_dashboard.build_dashboard
+
+        def failing_build(*_args, **_kwargs):
+            raise OSError("fallo simulado")
+
+        fail_dir = out / "cli-dashfail"
+        plot_debug_dashboard.build_dashboard = failing_build
+        try:
+            fail_rc, fail_summary, fail_err = run_cli(
+                [
+                    "--from-file",
+                    str(debug_log.FIXTURE),
+                    "--output-dir",
+                    str(fail_dir),
+                    "--track",
+                    "exotic",
+                    "--quiet",
+                ]
+            )
+        finally:
+            plot_debug_dashboard.build_dashboard = original_build
+        check("cli.fail.rc", fail_rc == 4, str(fail_rc))
+        check("cli.fail.error", "# dashboard,status=error" in fail_err, fail_err)
+        check("cli.fail.summary", "dashboard=-" in fail_summary, fail_summary)
+        check(
+            "cli.fail.keeps",
+            summary_path(fail_summary, "txt") is not None
+            and summary_path(fail_summary, "txt").exists()
+            and summary_path(fail_summary, "overlay") is not None
+            and summary_path(fail_summary, "overlay").exists(),
+        )
+
+        # CLI: --max-points limita el dashboard combinado.
+        long_raw = out / "long-raw.txt"
+        long_raw.write_text(plot_debug_dashboard._make_long_stream(2000), encoding="utf-8")
+        long_dir = out / "cli-long"
+        long_rc, long_summary, _long_err = run_cli(
+            [
+                "--from-file",
+                str(long_raw),
+                "--output-dir",
+                str(long_dir),
+                "--track",
+                "exotic",
+                "--max-points",
+                "500",
+                "--quiet",
+            ]
+        )
+        check("cli.maxpoints.rc", long_rc == 0, str(long_rc))
+        long_dashboard = summary_path(long_summary, "dashboard", optional=True)
+        long_points = (
+            re.search(r'data-points="([^"]*)"', long_dashboard.read_text(encoding="utf-8")).group(1)
+            if long_dashboard is not None and long_dashboard.exists()
+            else ""
+        )
+        check(
+            "cli.maxpoints.points",
+            long_points.isdigit() and int(long_points) <= 502,
+            long_points,
+        )
+
+        # verify: mutaciones del dashboard y del split.
+        if full_dashboard is not None and full_dashboard.exists():
+            base_text = full_dashboard.read_text(encoding="utf-8")
+            mutations = {
+                "no_panels": re.sub(r' data-panels="[^"]*"', "", base_text, count=1),
+                "nan": base_text.replace("</svg>", "<text>nan</text></svg>", 1),
+                "title": base_text.replace(
+                    plot_debug_dashboard.PANEL_TITLES["linear-speed"],
+                    "Velocidad X",
+                    1,
+                ),
+                "obligation": re.sub(
+                    r' data-panels="[^"]*"',
+                    ' data-panels="pose"',
+                    re.sub(
+                        r' data-selected="[^"]*"',
+                        ' data-selected="control_debug"',
+                        base_text,
+                        count=1,
+                    ),
+                    count=1,
+                ),
+                "no_theme": base_text.replace(' data-theme="dark"', "", 1),
+                "legend_inside": base_text.replace(
+                    'data-legend="outside"', 'data-legend="inside"', 1
+                ),
+                "secondary_distance": base_text.replace(
+                    'data-secondary-axis="none"',
+                    'data-secondary-axis="distance"',
+                    1,
+                ),
+                "no_prefix": base_text.replace(
+                    'data-title="Debug Dashboard: ', 'data-title="', 1
+                ),
+                "distance_text": base_text.replace(
+                    "</svg>", "<text>distancia (m)</text></svg>", 1
+                ),
+            }
+            for name, mutated in mutations.items():
+                path = out / f"dashboard-{name}.svg"
+                path.write_text(mutated, encoding="utf-8")
+                ok, _ = verify_artifacts(
+                    full_txt,
+                    full_overlay,
+                    None,
+                    2,
+                    report=False,
+                    dashboard=path,
+                )
+                check(f"verify.rejects_dashboard_{name}", not ok)
+        else:
+            for name in ("no_panels", "nan", "title", "obligation"):
+                check(f"verify.rejects_dashboard_{name}", False)
+
+        if split_panels_dir is not None and split_panels_dir.is_dir():
+            missing_dir = out / "split-missing"
+            shutil.copytree(split_panels_dir, missing_dir)
+            (missing_dir / "heading.svg").unlink()
+            ok, _ = verify_artifacts(
+                split_txt,
+                split_overlay,
+                None,
+                2,
+                report=False,
+                dashboard=split_dashboard,
+                split_dir=missing_dir,
+                png=True,
+            )
+            check("verify.rejects_split_missing", not ok)
+
+            no_png_dir = out / "split-nopng"
+            shutil.copytree(split_panels_dir, no_png_dir)
+            for png_file in no_png_dir.glob("*.png"):
+                png_file.unlink()
+            ok, _ = verify_artifacts(
+                split_txt,
+                split_overlay,
+                None,
+                2,
+                report=False,
+                dashboard=split_dashboard,
+                split_dir=no_png_dir,
+                png=True,
+            )
+            check("verify.rejects_split_png", not ok)
+        else:
+            check("verify.rejects_split_missing", False)
+            check("verify.rejects_split_png", False)
+
+        # --split-dir exige --dashboard; --png exige dashboard o split.
+        if split_panels_dir is not None:
+            rc, _out, _err = run_cli(
+                [
+                    "--verify-artifacts",
+                    str(split_txt),
+                    str(split_overlay),
+                    "--split-dir",
+                    str(split_panels_dir),
+                ]
+            )
+            check("cli.verify.split_needs_dashboard", rc == 2, str(rc))
+        rc, _out, _err = run_cli(
+            [
+                "--verify-artifacts",
+                str(split_txt),
+                str(split_overlay),
+                "--png",
+            ]
+        )
+        check("cli.verify.png_needs_source", rc == 2, str(rc))
+
+        # --png --no-dashboard sin --split -> error 2.
+        rc, _out, _err = run_cli(
+            [
+                "--from-file",
+                str(debug_log.FIXTURE),
+                "--output-dir",
+                str(out / "cli-png-error"),
+                "--track",
+                "exotic",
+                "--png",
+                "--no-dashboard",
+                "--quiet",
+            ]
+        )
+        check("cli.png.nodash", rc == 2, str(rc))
 
         if "exotic" in generated:
             txt, overlay_path = generated["exotic"]
@@ -1520,6 +2275,32 @@ def _parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         help="genera tambien -plot.svg (en captura, sin valor)",
     )
     parser.add_argument(
+        "--raw",
+        action="store_true",
+        help="guarda el volcado completo en -raw.txt",
+    )
+    parser.add_argument(
+        "--no-dashboard",
+        action="store_true",
+        help="omite el -dashboard.svg combinado",
+    )
+    parser.add_argument(
+        "--split",
+        action="store_true",
+        help="genera un SVG por panel a resolucion completa",
+    )
+    parser.add_argument(
+        "--png",
+        action="store_true",
+        help="genera PNG (captura) o exige PNG (--verify-artifacts)",
+    )
+    parser.add_argument(
+        "--max-points",
+        type=int,
+        default=plot_debug_dashboard.DEFAULT_MAX_POINTS,
+        help="puntos por serie en el dashboard combinado (0 = sin limite)",
+    )
+    parser.add_argument(
         "--quiet", action="store_true", help="silencia el progreso por stderr"
     )
     parser.add_argument("--self-test", action="store_true")
@@ -1529,6 +2310,8 @@ def _parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         metavar=("TXT", "OVERLAY"),
         help="valida un .txt y su overlay (--plot PLOT opcional)",
     )
+    parser.add_argument("--dashboard", type=Path, help="dashboard SVG a validar")
+    parser.add_argument("--split-dir", type=Path, help="directorio de paneles a validar")
     parser.add_argument("--min-rows", type=int, default=2)
     return parser.parse_args(argv)
 
@@ -1542,19 +2325,41 @@ def _run(args: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
             return 2
+        if args.split_dir is not None and args.dashboard is None:
+            print("--split-dir requiere --dashboard", file=sys.stderr)
+            return 2
+        if args.png and args.dashboard is None and args.split_dir is None:
+            print("--png requiere --dashboard o --split-dir", file=sys.stderr)
+            return 2
         plot_path = Path(args.plot) if args.plot else None
         required = [txt, overlay_path] + ([plot_path] if plot_path else [])
+        if args.dashboard is not None:
+            required.append(args.dashboard)
         missing = [str(path) for path in required if not path.exists()]
+        if args.split_dir is not None and not args.split_dir.is_dir():
+            missing.append(str(args.split_dir))
         if missing:
             print(f"faltan artefactos: {', '.join(missing)}", file=sys.stderr)
             return 2
         ok, _ = verify_artifacts(
-            txt, overlay_path, plot_path, max(1, args.min_rows)
+            txt,
+            overlay_path,
+            plot_path,
+            max(1, args.min_rows),
+            dashboard=args.dashboard,
+            split_dir=args.split_dir,
+            png=args.png,
         )
         return 0 if ok else 1
 
     if args.plot not in (False, True):
         print("--plot no acepta valor en captura", file=sys.stderr)
+        return 2
+    if args.max_points < 0:
+        print("--max-points debe ser >= 0", file=sys.stderr)
+        return 2
+    if args.no_dashboard and args.png and not args.split:
+        print("--png con --no-dashboard requiere --split", file=sys.stderr)
         return 2
     with_plot = args.plot is True
     progress = Progress(quiet=args.quiet)
@@ -1600,24 +2405,96 @@ def _run(args: argparse.Namespace) -> int:
         )
         return 2 if stop == STOP_IO_ERROR else 3
 
-    timestamp, txt, overlay_path, plot_path = pick_names(
-        args.output_dir, label, datetime.now(), with_plot=with_plot
+    with_dashboard = not args.no_dashboard
+    paths = pick_names(
+        args.output_dir,
+        label,
+        datetime.now(),
+        with_plot=with_plot,
+        with_raw=args.raw,
+        with_dashboard=with_dashboard,
+        with_png=args.png,
+        with_split=args.split,
     )
+
+    raw_failed = False
+    dashboard_failed = False
     try:
-        atomic_write(txt, filtered_text(overlay.kept, mode, label))
+        atomic_write(paths.txt, filtered_text(overlay.kept, mode, label))
+        if paths.raw is not None:
+            try:
+                atomic_write(
+                    paths.raw,
+                    "\n".join(overlay.raw) + ("\n" if overlay.raw else ""),
+                )
+            except OSError as error:
+                print(f"# raw,warn=write_failed,reason={error}", file=sys.stderr)
+                raw_failed = True
         progress.rendering()
         render_artifacts(
-            txt, svg, label, timestamp, overlay_path, plot_path
+            paths.txt, svg, label, paths.timestamp, paths.overlay, paths.plot
         )
     except (OSError, ValueError) as error:
         print(f"error de render: {error}", file=sys.stderr)
         return 2
+
+    dashboard_path: Optional[Path] = None
+    dashboard_png: Optional[Path] = None
+    split_dir: Optional[Path] = None
+    if with_dashboard or args.split:
+        try:
+            log = debug_log.parse_stream(overlay.raw)
+            if log.looks_filtered():
+                print(
+                    f"# dashboard,warn=filtered_input,panels={len(log.panels())}",
+                    file=sys.stderr,
+                )
+            result = plot_debug_dashboard.build_dashboard(
+                log,
+                paths.dashboard,
+                max_points=args.max_points,
+                png=args.png,
+                split=args.split,
+                split_dir=paths.panels_dir,
+                title=f"{label} · {display_timestamp(paths.timestamp)}",
+                label=label,
+            )
+            dashboard_path = result.path
+            dashboard_png = result.png
+            split_dir = result.split_dir
+            if result.warning:
+                print(
+                    f"# dashboard,warn=size,bytes={result.size},"
+                    f"limit={plot_debug_dashboard.DASHBOARD_MAX_BYTES},"
+                    "hint=--split",
+                    file=sys.stderr,
+                )
+        except plot_debug_dashboard.DashboardUnavailable as error:
+            print(
+                f"# dashboard,status=error,reason={error}",
+                file=sys.stderr,
+            )
+            dashboard_failed = True
+        except (ValueError, OSError) as error:
+            print(
+                f"# dashboard,status=error,reason={error}",
+                file=sys.stderr,
+            )
+            dashboard_failed = True
+        if dashboard_failed:
+            if paths.dashboard is not None and paths.dashboard.exists():
+                dashboard_path = paths.dashboard
+            if paths.dashboard_png is not None and paths.dashboard_png.exists():
+                dashboard_png = paths.dashboard_png
+            if paths.panels_dir is not None and paths.panels_dir.exists():
+                split_dir = paths.panels_dir
+
     progress.done()
     quality = "fail"
     try:
         match = re.search(
             r'data-d33="(pass|fail)"',
-            overlay_path.read_text(encoding="utf-8", errors="replace"),
+            paths.overlay.read_text(encoding="utf-8", errors="replace"),
         )
         if match:
             quality = match.group(1)
@@ -1626,10 +2503,14 @@ def _run(args: argparse.Namespace) -> int:
 
     print(
         f"# overlay,status=ok,track={label},stop={stop},rows={overlay.rows},"
-        f"quality={quality},txt={txt},overlay={overlay_path},"
-        f"plot={plot_path or '-'}"
+        f"quality={quality},dashboard={dashboard_path or '-'},"
+        f"dashboard_png={dashboard_png or '-'},split={split_dir or '-'},"
+        f"txt={paths.txt},overlay={paths.overlay},plot={paths.plot or '-'}"
     )
-    return 130 if stop == STOP_INTERRUPT else 0
+    code = 130 if stop == STOP_INTERRUPT else 0
+    if dashboard_failed or raw_failed:
+        code = 4
+    return code
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

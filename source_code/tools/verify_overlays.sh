@@ -93,9 +93,9 @@ e2e_suite() {
   mkdir -p "$ARTEFACTOS"
 
   # Sin --track el defecto es exotic; por defecto solo txt+overlay.
-  capture_and_verify "exotic (defecto)" || ok=1
+  capture_and_verify "exotic (defecto)" --no-dashboard || ok=1
   # Pista opr explicita.
-  capture_and_verify "opr" --track opr || ok=1
+  capture_and_verify "opr" --track opr --no-dashboard || ok=1
 
   local txt_count svg_count plot_count
   txt_count=$(find "$ARTEFACTOS" -maxdepth 1 -name '*-*.txt' | wc -l)
@@ -119,7 +119,7 @@ e2e_suite() {
   local plot_dir plot_out plot_txt plot_overlay plot_file
   plot_dir=$(mktemp -d)
   if ! plot_out=$(python3 "$OVERLAY" --from-file "$FIXTURE" --output-dir "$plot_dir" \
-      --track exotic --plot 2>>"$E2E_LOG"); then
+      --track exotic --plot --no-dashboard 2>>"$E2E_LOG"); then
     echo "FAIL (plot): la captura con --plot devolvio error" | tee -a "$E2E_LOG"
     ok=1
   else

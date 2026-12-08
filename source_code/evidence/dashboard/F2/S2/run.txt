@@ -1,0 +1,116 @@
+# S2 — debug_dashboard F2 (exotic)
+# fecha: 2026-12-08T20:32:44+01:00
+# commit: a40550b
+# config: LOG_DEBUG_ENABLED=1
+$ python3 tools/robotracer_overlay.py --port /dev/ttyACM0 --baud 115200 --track exotic --raw --png --split --timeout 300 --idle-timeout 10 --output-dir evidence/dashboard/F2/S2
+## stdout
+# overlay,status=ok,track=exotic,stop=idle,rows=1976,quality=fail,dashboard=evidence/dashboard/F2/S2/exotic-20261208-203700-dashboard.svg,dashboard_png=evidence/dashboard/F2/S2/exotic-20261208-203700-dashboard.png,split=evidence/dashboard/F2/S2/exotic-20261208-203700-panels,txt=evidence/dashboard/F2/S2/exotic-20261208-203700.txt,overlay=evidence/dashboard/F2/S2/exotic-20261208-203700-overlay.svg,plot=-
+## stderr
+# overlay,status=opening,port=/dev/ttyACM0,baud=115200
+# overlay,status=waiting
+# overlay,status=receiving,lines=0,bytes=218,rows=0
+# overlay,status=receiving,lines=119,bytes=7862,rows=0
+# overlay,status=receiving,lines=233,bytes=15275,rows=0
+# overlay,status=receiving,lines=341,bytes=22750,rows=0
+# overlay,status=receiving,lines=444,bytes=30266,rows=0
+# overlay,status=receiving,lines=545,bytes=37712,rows=0
+# overlay,status=receiving,lines=645,bytes=45271,rows=0
+# overlay,status=receiving,lines=747,bytes=52702,rows=0
+# overlay,status=receiving,lines=848,bytes=60204,rows=0
+# overlay,status=receiving,lines=952,bytes=67779,rows=0
+# overlay,status=receiving,lines=1052,bytes=75267,rows=0
+# overlay,status=receiving,lines=1153,bytes=82765,rows=0
+# overlay,status=receiving,lines=1254,bytes=90289,rows=0
+# overlay,status=receiving,lines=1360,bytes=97882,rows=0
+# overlay,status=receiving,lines=1468,bytes=105579,rows=0
+# overlay,status=receiving,lines=1575,bytes=113282,rows=0
+# overlay,status=receiving,lines=1683,bytes=120972,rows=0
+# overlay,status=receiving,lines=1791,bytes=128678,rows=0
+# overlay,status=receiving,lines=1896,bytes=136320,rows=0
+# overlay,status=receiving,lines=1997,bytes=143828,rows=0
+# overlay,status=receiving,lines=2099,bytes=151277,rows=0
+# overlay,status=receiving,lines=2201,bytes=158777,rows=0
+# overlay,status=receiving,lines=2302,bytes=166252,rows=0
+# overlay,status=receiving,lines=2404,bytes=173757,rows=0
+# overlay,status=receiving,lines=2505,bytes=181252,rows=0
+# overlay,status=receiving,lines=2608,bytes=188755,rows=0
+# overlay,status=receiving,lines=2710,bytes=196291,rows=0
+# overlay,status=receiving,lines=2815,bytes=203890,rows=0
+# overlay,status=receiving,lines=2922,bytes=211569,rows=0
+# overlay,status=receiving,lines=3030,bytes=219307,rows=0
+# overlay,status=receiving,lines=3132,bytes=226811,rows=0
+# overlay,status=receiving,lines=3233,bytes=234274,rows=0
+# overlay,status=receiving,lines=3338,bytes=241890,rows=0
+# overlay,status=receiving,lines=3446,bytes=249583,rows=0
+# overlay,status=receiving,lines=3555,bytes=257374,rows=0
+# overlay,status=receiving,lines=3662,bytes=265050,rows=0
+# overlay,status=receiving,lines=3770,bytes=272772,rows=0
+# overlay,status=receiving,lines=3878,bytes=280569,rows=0
+# overlay,status=receiving,lines=3986,bytes=288250,rows=0
+# overlay,status=receiving,lines=4094,bytes=296002,rows=0
+# overlay,status=receiving,lines=4195,bytes=303513,rows=0
+# overlay,status=receiving,lines=4296,bytes=310969,rows=0
+# overlay,status=receiving,lines=4397,bytes=318408,rows=0
+# overlay,status=receiving,lines=4498,bytes=325902,rows=0
+# overlay,status=receiving,lines=4599,bytes=333394,rows=0
+# overlay,status=receiving,lines=4700,bytes=340839,rows=0
+# overlay,status=receiving,lines=4801,bytes=348227,rows=0
+# overlay,status=receiving,lines=4902,bytes=355724,rows=0
+# overlay,status=receiving,lines=5003,bytes=363241,rows=0
+# overlay,status=receiving,lines=5105,bytes=370694,rows=0
+# overlay,status=receiving,lines=5212,bytes=378203,rows=0
+# overlay,status=receiving,lines=5239,bytes=380295,rows=4
+# overlay,status=receiving,lines=5292,bytes=386639,rows=57
+# overlay,status=receiving,lines=5343,bytes=393107,rows=108
+# overlay,status=receiving,lines=5394,bytes=399604,rows=159
+# overlay,status=receiving,lines=5445,bytes=406174,rows=210
+# overlay,status=receiving,lines=5496,bytes=412774,rows=261
+# overlay,status=receiving,lines=5546,bytes=419415,rows=311
+# overlay,status=receiving,lines=5596,bytes=425942,rows=361
+# overlay,status=receiving,lines=5646,bytes=432511,rows=411
+# overlay,status=receiving,lines=5697,bytes=439119,rows=462
+# overlay,status=receiving,lines=5748,bytes=445681,rows=513
+# overlay,status=receiving,lines=5799,bytes=452246,rows=564
+# overlay,status=receiving,lines=5850,bytes=458777,rows=615
+# overlay,status=receiving,lines=5901,bytes=465406,rows=666
+# overlay,status=receiving,lines=5950,bytes=471847,rows=715
+# overlay,status=receiving,lines=6001,bytes=478442,rows=766
+# overlay,status=receiving,lines=6051,bytes=485112,rows=816
+# overlay,status=receiving,lines=6101,bytes=491663,rows=866
+# overlay,status=receiving,lines=6150,bytes=498135,rows=915
+# overlay,status=receiving,lines=6200,bytes=504678,rows=965
+# overlay,status=receiving,lines=6251,bytes=511337,rows=1016
+# overlay,status=receiving,lines=6302,bytes=517975,rows=1067
+# overlay,status=receiving,lines=6353,bytes=524642,rows=1118
+# overlay,status=receiving,lines=6402,bytes=531213,rows=1167
+# overlay,status=receiving,lines=6452,bytes=537782,rows=1217
+# overlay,status=receiving,lines=6502,bytes=544446,rows=1267
+# overlay,status=receiving,lines=6553,bytes=550997,rows=1318
+# overlay,status=receiving,lines=6604,bytes=557594,rows=1369
+# overlay,status=receiving,lines=6655,bytes=564213,rows=1420
+# overlay,status=receiving,lines=6706,bytes=570830,rows=1471
+# overlay,status=receiving,lines=6757,bytes=577479,rows=1522
+# overlay,status=receiving,lines=6806,bytes=584086,rows=1571
+# overlay,status=receiving,lines=6855,bytes=590681,rows=1620
+# overlay,status=receiving,lines=6904,bytes=597325,rows=1669
+# overlay,status=receiving,lines=6953,bytes=603938,rows=1718
+# overlay,status=receiving,lines=7002,bytes=610519,rows=1767
+# overlay,status=receiving,lines=7051,bytes=617113,rows=1816
+# overlay,status=receiving,lines=7100,bytes=623747,rows=1865
+# overlay,status=receiving,lines=7150,bytes=630358,rows=1915
+# overlay,status=receiving,lines=7201,bytes=637022,rows=1966
+# overlay,status=captured,stop=idle,lines=7211,bytes=638287,rows=1976
+# overlay,status=rendering
+# dashboard,warn=filtered_input,panels=7
+# overlay,status=done
+## rc=0
+## git status --short
+ M include/config.h
+?? evidence/dashboard/F2/
+## verify
+$ python3 tools/robotracer_overlay.py --verify-artifacts evidence/dashboard/F2/S2/exotic-20261208-203700.txt evidence/dashboard/F2/S2/exotic-20261208-203700-overlay.svg --min-rows 100 --dashboard evidence/dashboard/F2/S2/exotic-20261208-203700-dashboard.svg --split-dir evidence/dashboard/F2/S2/exotic-20261208-203700-panels --png
+VERIFY: PASS (42 checks, rows=1976, txt=evidence/dashboard/F2/S2/exotic-20261208-203700.txt, overlay=evidence/dashboard/F2/S2/exotic-20261208-203700-overlay.svg, plot=-)
+## verify rc=0
+## result=FAIL
+  - paneles=pose,linear-speed,wheel-speed,angular-speed,line-offset,slip-gyro,heading; se esperaba pose,linear-speed,wheel-speed,angular-speed,line-offset,battery,pwm,slip-gyro,heading
+  - split svg=7 png=7; se esperaban 9+9
