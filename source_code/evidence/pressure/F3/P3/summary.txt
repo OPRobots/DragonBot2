@@ -1,0 +1,116 @@
+test=P3
+result=PASS
+p_demo0=102178.34
+drift0_pa_s=-0.22 (informativa)
+level=0
+L0.t_start=14069
+L0.stable_start=16109
+L0.n=156
+L0.mean_dp=1.09
+L0.mean_dp_fw=14.83
+L0.baseline_delta_pa=13.74
+L0.sigma=0.84
+L0.sigma_8s=1.30
+L0.sigma_2s=0.84
+L0.n_sigma2=39
+L0.drift0_pa_s=-0.22
+L0.mmh2o=0.11
+L0.g=0.42
+L0.mean_g=0.42
+L0.mean_g_pre_d15=5.78
+L0.mean_g_emitida=5.64
+L0.mean_mmh2o_fw=1.51
+L0.mean_g_fw=5.78
+L0.units_abs_pa=0.00
+level=5
+L5.t_start=24065
+L5.stable_start=26105
+L5.n=156
+L5.mean_dp=132.76
+L5.mean_dp_fw=132.77
+L5.sigma=17.33
+L5.sigma_8s=17.33
+L5.mmh2o=13.54
+L5.g=50.54
+L5.mean_g=50.54
+L5.mean_g_pre_d15=51.79
+L5.mean_g_emitida=50.54
+L5.rel_mmh2o=0.00
+L5.rel_g=0.00
+L5.mean_mmh2o_fw=13.54
+L5.mean_g_fw=51.79
+level=10
+L10.t_start=34061
+L10.stable_start=36101
+L10.n=156
+L10.mean_dp=388.96
+L10.mean_dp_fw=388.97
+L10.sigma=17.79
+L10.sigma_8s=17.79
+L10.mmh2o=39.66
+L10.g=148.06
+L10.mean_g=148.06
+L10.mean_g_pre_d15=151.71
+L10.mean_g_emitida=148.06
+L10.rel_mmh2o=0.00
+L10.rel_g=0.00
+L10.mean_mmh2o_fw=39.66
+L10.mean_g_fw=151.71
+level=15
+L15.t_start=44057
+L15.stable_start=46097
+L15.n=156
+L15.mean_dp=640.37
+L15.mean_dp_fw=640.38
+L15.sigma=22.14
+L15.sigma_8s=22.14
+L15.mmh2o=65.30
+L15.g=243.76
+L15.mean_g=243.76
+L15.mean_g_pre_d15=249.77
+L15.mean_g_emitida=243.76
+L15.rel_mmh2o=0.00
+L15.rel_g=0.00
+L15.mean_mmh2o_fw=65.30
+L15.mean_g_fw=249.77
+level=20
+L20.t_start=54053
+L20.stable_start=56093
+L20.n=156
+L20.mean_dp=916.84
+L20.mean_dp_fw=916.84
+L20.sigma=23.50
+L20.sigma_8s=23.50
+L20.mmh2o=93.49
+L20.g=349.00
+L20.mean_g=349.00
+L20.mean_g_pre_d15=357.61
+L20.mean_g_emitida=349.00
+L20.rel_mmh2o=0.00
+L20.rel_g=0.00
+L20.mean_mmh2o_fw=93.49
+L20.mean_g_fw=357.61
+p3_stable_delay_ms=2000
+p3_mono_tol_pa=1
+p3_off_delta_max_pa=2
+p3_off_sigma_max_pa=1
+p3_units_rel_max=0.01
+p3_units_abs_max_pa=5
+spi_limit_us=25
+update_limit_us=60
+check.init=PASS (id=0x58)
+check.cal=PASS (12 coeficientes)
+check.cfg=PASS (mode=normal osrs_t=2 osrs_p=16 iir=4 read_hz=20 divider=50)
+check.bmp_off=PASS (BMP OFF presente)
+check.fan_levels=PASS (niveles=[0, 5, 10, 15, 20])
+check.spi_budget=PASS (máx=14.9 µs (límite 25))
+check.update_budget=PASS (máx=19.9 µs (límite 60))
+check.steps=PASS (niveles=[0, 5, 10, 15, 20] (esperado [0, 5, 10, 15, 20]))
+check.step_end=PASS (BMP STEP END presente)
+check.zero=PASS (src=sweep t=24050 p=102178.34 base=1)
+check.windows=PASS (0%:156 5%:156 10%:156 15%:156 20%:156 (mínimo 20; rampa 2000 ms descartada))
+check.off0=PASS (|mean ΔP(0, 8 s)|=1.09 Pa (límite 2))
+check.off0_sigma=PASS (σ(0, 2 s)=0.84 Pa (límite 1; 8 s=1.30))
+check.monotonic=PASS (0->5:132.8>= 1.1-1.7 ok; 5->10:389.0>= 132.8-34.7 ok; 10->15:640.4>= 389.0-35.6 ok; 15->20:916.8>= 640.4-44.3 ok)
+check.20_ge_5=PASS (ΔP(20)=916.8 Pa >= ΔP(5)=132.8 Pa)
+check.units=PASS (0% abs máx=0.00 Pa (límite 5); 5-20% rel máx=0.004% (límite 1%))

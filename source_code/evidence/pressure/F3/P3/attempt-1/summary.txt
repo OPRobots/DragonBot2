@@ -1,0 +1,77 @@
+test=P3
+result=FAIL
+p_demo0=102181.00
+level=0
+L0.t_start=14070
+L0.stable_start=16110
+L0.n=156
+L0.mean_dp=-0.78
+L0.sigma=1.41
+L0.mmh2o=-0.08
+L0.g=-0.31
+L0.mean_mmh2o_fw=1.89
+L0.mean_g_fw=7.23
+level=5
+L5.t_start=24066
+L5.stable_start=26106
+L5.n=156
+L5.mean_dp=132.56
+L5.sigma=19.72
+L5.mmh2o=13.52
+L5.g=51.70
+L5.mean_mmh2o_fw=13.52
+L5.mean_g_fw=51.70
+level=10
+L10.t_start=34062
+L10.stable_start=36102
+L10.n=156
+L10.mean_dp=390.63
+L10.sigma=20.75
+L10.mmh2o=39.83
+L10.g=152.36
+L10.mean_mmh2o_fw=39.83
+L10.mean_g_fw=152.36
+level=15
+L15.t_start=44058
+L15.stable_start=46098
+L15.n=156
+L15.mean_dp=639.79
+L15.sigma=21.07
+L15.mmh2o=65.24
+L15.g=249.55
+L15.mean_mmh2o_fw=65.24
+L15.mean_g_fw=249.55
+level=20
+L20.t_start=54054
+L20.stable_start=56094
+L20.n=156
+L20.mean_dp=915.11
+L20.sigma=22.42
+L20.mmh2o=93.32
+L20.g=356.93
+L20.mean_mmh2o_fw=93.32
+L20.mean_g_fw=356.93
+p3_stable_delay_ms=2000
+p3_mono_tol_pa=1
+p3_off_delta_max_pa=2
+p3_off_sigma_max_pa=1
+p3_units_rel_max=0.01
+spi_limit_us=25
+update_limit_us=60
+check.init=PASS (id=0x58)
+check.cal=PASS (12 coeficientes)
+check.cfg=PASS (mode=normal osrs_t=2 osrs_p=16 iir=4 read_hz=20 divider=50)
+check.bmp_off=PASS (BMP OFF presente)
+check.fan_levels=PASS (niveles=[0, 5, 10, 15, 20])
+check.spi_budget=PASS (máx=14.9 µs (límite 25))
+check.update_budget=PASS (máx=19.9 µs (límite 60))
+check.steps=PASS (niveles=[0, 5, 10, 15, 20] (esperado [0, 5, 10, 15, 20]))
+check.step_end=PASS (BMP STEP END presente)
+check.zero=PASS (src=sweep t=24051 p=102181.00 base=1)
+check.windows=PASS (0%:156 5%:156 10%:156 15%:156 20%:156 (mínimo 20; rampa 2000 ms descartada))
+check.off0=PASS (|mean ΔP(0)|=0.78 Pa (límite 2))
+check.off0_sigma=FAIL (σ(0)=1.41 Pa (límite 1))
+check.monotonic=PASS (0->5:132.6>= -0.8-2.8 ok; 5->10:390.6>= 132.6-39.4 ok; 10->15:639.8>= 390.6-41.5 ok; 15->20:915.1>= 639.8-42.1 ok)
+check.20_ge_5=PASS (ΔP(20)=915.1 Pa >= ΔP(5)=132.6 Pa)
+check.units=PASS (máx rel mmH2O/g=0.000% (límite 1%))
+failures=off0_sigma: σ(0)=1.41 Pa (límite 1)

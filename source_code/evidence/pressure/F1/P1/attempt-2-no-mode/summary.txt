@@ -1,0 +1,30 @@
+test=P1
+result=FAIL
+samples=0
+off_samples=0
+on_samples=0
+mean_adc_p_off=0.00
+sigma_adc_p_off=0.00
+mean_adc_p_on=0.00
+sigma_adc_p_on=0.00
+delta_adc_p=0.00
+max_spi_us=nan
+max_upd_us=nan
+malformed=0
+spi_limit_us=25
+update_limit_us=60
+delta_min_counts=20
+delta_min_sigma=5
+bmp_off=0
+check.init=PASS (id=0x58)
+check.cal=PASS (12 coeficientes)
+check.cfg=PASS (mode=normal osrs_t=2 osrs_p=16 iir=4 read_hz=20 divider=50)
+check.windows=FAIL (off=0 on=0 (mínimo 20))
+check.bmp_off=FAIL (sin BMP OFF)
+check.fan_levels=FAIL (niveles=[])
+check.delta_counts=FAIL (delta=0.0 counts (mínimo 20))
+check.delta_sigma=FAIL (delta=0.0 >= 5σ_off=0.0)
+check.direction=FAIL (media ON=0.0 < media OFF=0.0)
+check.spi_budget=FAIL (sin muestras)
+check.update_budget=FAIL (sin muestras)
+failures=windows: off=0 on=0 (mínimo 20) | bmp_off: sin BMP OFF | fan_levels: niveles=[] | delta_counts: delta=0.0 counts (mínimo 20) | delta_sigma: delta=0.0 >= 5σ_off=0.0 | direction: media ON=0.0 < media OFF=0.0 | spi_budget: sin muestras | update_budget: sin muestras

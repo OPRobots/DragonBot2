@@ -1,5 +1,7 @@
 #include "setup.h"
 
+#include "bmp280.h"
+
 static enum RC5_TRIGGER rc5_trigger = RC5_TRIGGER_FALLING;
 
 /**
@@ -428,4 +430,5 @@ void setup(void) {
   setup_mpu();
   setup_sram();
   odometry_init();
+  bmp280_init();
 }

@@ -1,0 +1,12 @@
+tool=_pressure_bench.py version=2.0
+command=/mnt/OPRobots/DragonBot2/source_code/tools/bench/_pressure_bench.py --capture --port /dev/ttyACM0 --baud 115200 --timeout 180 --idle-timeout 60 --output evidence/pressure/F3/P3 --capture-name capture.txt
+started_utc=2026-12-10T19:33:04+00:00
+port=/dev/ttyACM0
+baud=115200
+timeout_s=180
+idle_timeout_s=60
+stop_reason=bmp_off
+duration_s=97.4
+bytes=158131
+lines=1094
+capture=evidence/pressure/F3/P3/capture.txt

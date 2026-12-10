@@ -1,0 +1,55 @@
+P2 — F2: cero de demo, cero manual, ΔP y unidades
+
+Build: BMP280 normal mode, osrs_p=x16, osrs_t=x2, IIR coef.4, divisor 50
+(20 Hz en el slot batería). Demo 9: 2 s a fan=0, al final `bmp280_zero()` +
+`BMP ZERO src=demo`, 8 s a fan=20 y 0 % al salir. Modo 10: re-cero one-shot
+con 1 s de ventilador parado; imprime `BMP ZERO src=manual`.
+
+PASADA A — cero de demo
+  1. Compila y flashea el build de F2 (no lo hace este script):
+       ./tools/gate.sh -t upload
+  2. Robot sobre superficie plana y horizontal, falda montada, motores parados
+     y ventilador sin consigna de carrera. No uses el modo 10 en esta pasada.
+  3. Lanza tools/bench/P2.sh. Abre /dev/ttyACM0 @ 115200 8N1 e imprime READY.
+  4. Power cycle. Espera BMP INIT/CAL/CFG. El baseline de arranque (500 ms +
+     8 muestras) es informativo; la medida usa el cero de demo.
+  5. Boot: sensors_calibration(false) espera MODE (src/sensors.c:187). Pulsa
+     MODE >50 ms y <200 ms; si a los ~5 s vuelve a esperar MODE
+     (src/sensors.c:390), repite el toque corto.
+  6. CONFIG: mantén MODE >200 ms y suelta (src/menu_run.c:147-160;
+     src/menu.c:25-29).
+  7. DEBUG: un toque corto de MODE con valueConfig[1]=0 (src/menu_configs.c:98-112).
+  8. Valor 9: gira la rueda izquierda ~10 mm hacia delante y suelta, 9 veces
+     (get_menu_up_btn, src/buttons.c:27-33, src/menu_configs.c:119-124).
+     Se enciende INFO_LED_D.
+  9. SELECT corto (>50 ms): demo, `BMP DEMO fan=0`, 2 s parado; al final emite
+     `BMP ZERO src=demo` (P_demo0 = última p_pa) y 8 s a fan=20. Cada línea
+     BMP lleva t_c p_pa p_hpa dp_pa mmh2o g base adc_t adc_p fan.
+ 10. SELECT corto: `BMP OFF` y ventilador a 0. La captura de A termina.
+
+PASADA B — cero manual + cero de demo
+ 10b. Entre A y B espera a que el BMP vuelva al equilibrio térmico. El
+     ventilador de A enfría el sensor ~1-1,5 °C; usa --cooldown S (p. ej. 180)
+     y no resetees durante la espera.
+ 11. El script abre de nuevo el puerto e imprime READY. Power cycle.
+ 12. Repite los pasos 5-7 (MODE corto de boot, MODE largo a CONFIG, MODE corto
+     a DEBUG).
+ 13. Valor 10: 10 pulsos de rueda (INFO_LED_E). SELECT corto: modo cero,
+     ventilador a 0, espera 1 s y ejecuta un único bmp280_zero(); imprime
+     `BMP ZERO src=manual` (src/debug.c:169-187). El robot debe estar
+     levantado o con la cavidad a presión ambiente.
+ 14. SELECT corto para salir del modo 10 (BMP OFF; no cierra la captura).
+     Valor 9 y SELECT corto: demo 2 s `fan=0` (`BMP ZERO src=demo`) + 8 s
+     `fan=20`. Coloca el robot plano antes de la demo.
+ 15. Durante los 8 s de fan=20 no toques el robot. SELECT corto al final:
+     `BMP OFF` y la captura de B termina.
+ 16. El script analiza A y B y escribe evidence/pressure/F2/P2/{summary.txt,MANIFEST.md}.
+
+Criterio P2 (ROADMAP §5.8): A sin cero manual + B con `BMP ZERO`; en ambas
+P_demo0 = última p_pa de los 2 s `fan=0`; |mean(P_demo0−p_pa)| ≤2 Pa y σ≤1 Pa;
+ΔP_ON ≥5 Pa y >5σ OFF; deriva boot/manual→demo informativa; coherencia ≤1 %;
+p_pa firmware vs Python ±0,5 Pa; SPI ≤25 µs y update ≤60 µs; `BMP OFF`.
+
+Nota: el harness ignora el BMP OFF del modo cero y cierra en el BMP OFF de la
+demo. La navegación de menú está validada por emulación en F1
+(evidence/pressure/F1/runbook-check.txt).

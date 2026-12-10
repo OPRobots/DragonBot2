@@ -1,0 +1,32 @@
+test=P1
+result=PASS
+samples=239
+off_samples=39
+on_samples=161
+on_raw_samples=200
+step_t_ms=19201
+stable_start_t_ms=21229
+mean_adc_p_off=324243.33
+sigma_adc_p_off=4.08
+mean_adc_p_on=327546.05
+sigma_adc_p_on=70.79
+delta_adc_p=3302.72
+abs_delta_adc_p=3302.72
+max_spi_us=14.80
+max_upd_us=15.20
+malformed=0
+spi_limit_us=25
+update_limit_us=60
+delta_min_counts=20
+delta_min_sigma=5
+bmp_off=1
+check.init=PASS (id=0x58)
+check.cal=PASS (12 coeficientes)
+check.cfg=PASS (mode=normal osrs_t=2 osrs_p=16 iir=4 read_hz=20 divider=50)
+check.windows=PASS (off=39 on_estable=161 de 200 (mínimo 20; rampa 2000 ms descartada))
+check.bmp_off=PASS (BMP OFF presente)
+check.fan_levels=PASS (niveles=[0, 20])
+check.delta_counts=PASS (|Δ|=3302.7 counts (mínimo 20))
+check.delta_sigma=PASS (|Δ|=3302.7 >= 5σ_off=20.4)
+check.spi_budget=PASS (máx=14.8 µs (límite 25))
+check.update_budget=PASS (máx=15.2 µs (límite 60))

@@ -1,0 +1,2254 @@
+[   0.00s] # Repeat-check F3  modo 11 dos veces sin power cycle y parada del modo 9
+[   0.00s] # date=2026-12-10T21:15:22+01:00
+[   0.00s] # firmware_bin_md5=6e83f2f687b1078ed2b4190c6bc7c36f
+[   0.00s] # fix_commit=8569ed1
+[   0.00s] # Control: OpenOCD telnet :4444; sin captura serie
+[   0.00s] 
+[   0.30s] Open On-Chip Debugger
+>
+[   0.68s] >>> reset run
+[   0.68s] reset run
+Unable to match requested speed 2000 kHz, using 1800 kHz
+Unable to match requested speed 2000 kHz, using 1800 kHz
+>
+[   3.68s] --- MODE hold=60 ms ---
+[   3.82s] >>> halt
+[   3.82s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x0800e414 msp: 0x2001ff40
+>
+[   3.96s] >>> mdw 0x40020000
+[   3.96s] mdw 0x40020000
+0x40020000: 68aa0fff 
+
+>
+[   4.10s] >>> mww 0x40020000 1755992063
+[   4.10s] mww 0x40020000 1755992063
+>
+[   4.24s] >>> mdw 0x40020014
+[   4.24s] mdw 0x40020014
+0x40020014: 00008000 
+
+>
+[   4.38s] >>> mww 0x40020014 32896
+[   4.38s] mww 0x40020014 32896
+>
+[   4.49s] >>> resume
+[   4.49s] resume
+>
+[   4.63s] >>> halt
+[   4.63s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x0100000f pc: 0x08004290 msp: 0x2001fd18
+>
+[   4.77s] >>> mdw 0x200004F4
+[   4.77s] mdw 0x200004F4
+0x200004f4: 00000d90 
+
+>
+[   4.91s] >>> mdw 0x2000044C
+[   4.91s] mdw 0x2000044C
+0x2000044c: 00000d05 
+
+>
+[   5.05s] >>> mdw 0x2000044C
+[   5.05s] mdw 0x2000044C
+0x2000044c: 00000d05 
+
+>
+[   5.05s]     high_ticks=139 ms flag=0x00000D05
+[   5.19s] >>> mww 0x2000044C 0
+[   5.19s] mww 0x2000044C 0
+>
+[   5.33s] >>> mdw 0x40020000
+[   5.33s] mdw 0x40020000
+0x40020000: 68aa4fff 
+
+>
+[   5.48s] >>> mww 0x40020000 1755975679
+[   5.48s] mww 0x40020000 1755975679
+>
+[   5.62s] >>> mdw 0x40020014
+[   5.62s] mdw 0x40020014
+0x40020014: 00008080 
+
+>
+[   5.76s] >>> mww 0x40020014 32768
+[   5.76s] mww 0x40020014 32768
+>
+[   5.87s] >>> resume
+[   5.87s] resume
+>
+[   8.15s] >>> halt
+[   8.15s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x0800e41c msp: 0x2001fec8
+>
+[   8.31s] >>> reg pc
+[   8.31s] reg pc
+pc (/32): 0x0800e41c
+
+>
+[   8.31s] PC tras la comprobacin de calibracin: 0x0800E41C
+[   8.44s] >>> resume
+[   8.44s] resume
+>
+[   8.58s] >>> halt
+[   8.58s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Thread 
+xPSR: 0x21000000 pc: 0x080022e6 msp: 0x2001ff78
+>
+[   8.74s] >>> reg pc
+[   8.74s] reg pc
+pc (/32): 0x080022e6
+
+>
+[   8.88s] >>> mdb 0x20000684
+[   8.88s] mdb 0x20000684
+0x20000684: 00 
+
+>
+[   9.02s] >>> mdb 0x20000685
+[   9.02s] mdb 0x20000685
+0x20000685: 00 
+
+>
+[   9.16s] >>> mdb 0x20000687
+[   9.16s] mdb 0x20000687
+0x20000687: 00 
+
+>
+[   9.30s] >>> mdb 0x200004D4
+[   9.30s] mdb 0x200004D4
+0x200004d4: 00 
+
+>
+[   9.44s] >>> mdb 0x200004E4
+[   9.44s] mdb 0x200004E4
+0x200004e4: 00 
+
+>
+[   9.58s] >>> mdb 0x200004E5
+[   9.58s] mdb 0x200004E5
+0x200004e5: 00 
+
+>
+[   9.72s] >>> mdb 0x200004E6
+[   9.72s] mdb 0x200004E6
+0x200004e6: 00 
+
+>
+[   9.86s] >>> mdb 0x200004DC
+[   9.86s] mdb 0x200004DC
+0x200004dc: 00 
+
+>
+[  10.00s] >>> mdb 0x200004DD
+[  10.00s] mdb 0x200004DD
+0x200004dd: 00 
+
+>
+[  10.14s] >>> mdw 0x40010434
+[  10.14s] mdw 0x40010434
+0x40010434: 00000000 
+
+>
+[  10.28s] >>> mdw 0x200004F4
+[  10.28s] mdw 0x200004F4
+0x200004f4: 000016c7 
+
+>
+[  10.28s] ESTADO tras boot: {'pc': 134226662, 'current_menu': 0, 'modeConfig': 0, 'valueConfig1': 0, 'debug_enabled': 0, 'sweep_active': 0, 'sweep_done': 0, 'sweep_level': 0, 'fans_active': 0, 'fans_fan': 0, 'fan_ccr1': 0, 'clock_ticks': 5831}
+[  10.39s] >>> resume
+[  10.39s] resume
+>
+[  10.39s] --- MODE hold=500 ms ---
+[  10.53s] >>> halt
+[  10.53s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x8100000f pc: 0x08004268 msp: 0x2001fd20
+>
+[  10.67s] >>> mdw 0x40020000
+[  10.67s] mdw 0x40020000
+0x40020000: 68aa0fff 
+
+>
+[  10.81s] >>> mww 0x40020000 1755992063
+[  10.81s] mww 0x40020000 1755992063
+>
+[  10.95s] >>> mdw 0x40020014
+[  10.95s] mdw 0x40020014
+0x40020014: 00008000 
+
+>
+[  11.09s] >>> mww 0x40020014 32896
+[  11.09s] mww 0x40020014 32896
+>
+[  11.20s] >>> resume
+[  11.20s] resume
+>
+[  11.78s] >>> halt
+[  11.78s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x08002344 msp: 0x2001ff40
+>
+[  11.92s] >>> mdw 0x200004F4
+[  11.92s] mdw 0x200004F4
+0x200004f4: 00001979 
+
+>
+[  12.06s] >>> mdw 0x2000044C
+[  12.06s] mdw 0x2000044C
+0x2000044c: 00001736 
+
+>
+[  12.20s] >>> mdw 0x2000044C
+[  12.20s] mdw 0x2000044C
+0x2000044c: 00001736 
+
+>
+[  12.20s]     high_ticks=579 ms flag=0x00001736
+[  12.34s] >>> mww 0x2000044C 0
+[  12.34s] mww 0x2000044C 0
+>
+[  12.48s] >>> mdw 0x40020000
+[  12.48s] mdw 0x40020000
+0x40020000: 68aa4fff 
+
+>
+[  12.62s] >>> mww 0x40020000 1755975679
+[  12.62s] mww 0x40020000 1755975679
+>
+[  12.76s] >>> mdw 0x40020014
+[  12.76s] mdw 0x40020014
+0x40020014: 00008080 
+
+>
+[  12.90s] >>> mww 0x40020014 32768
+[  12.90s] mww 0x40020014 32768
+>
+[  13.01s] >>> resume
+[  13.01s] resume
+>
+[  13.58s] >>> halt
+[  13.58s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x6100000f pc: 0x0800581a msp: 0x2001ff20
+>
+[  13.74s] >>> reg pc
+[  13.74s] reg pc
+pc (/32): 0x0800581a
+
+>
+[  13.88s] >>> mdb 0x20000684
+[  13.88s] mdb 0x20000684
+0x20000684: 00 
+
+>
+[  14.02s] >>> mdb 0x20000685
+[  14.02s] mdb 0x20000685
+0x20000685: 00 
+
+>
+[  14.16s] >>> mdb 0x20000687
+[  14.16s] mdb 0x20000687
+0x20000687: 00 
+
+>
+[  14.30s] >>> mdb 0x200004D4
+[  14.30s] mdb 0x200004D4
+0x200004d4: 00 
+
+>
+[  14.44s] >>> mdb 0x200004E4
+[  14.44s] mdb 0x200004E4
+0x200004e4: 00 
+
+>
+[  14.58s] >>> mdb 0x200004E5
+[  14.58s] mdb 0x200004E5
+0x200004e5: 00 
+
+>
+[  14.72s] >>> mdb 0x200004E6
+[  14.72s] mdb 0x200004E6
+0x200004e6: 00 
+
+>
+[  14.86s] >>> mdb 0x200004DC
+[  14.86s] mdb 0x200004DC
+0x200004dc: 00 
+
+>
+[  15.00s] >>> mdb 0x200004DD
+[  15.00s] mdb 0x200004DD
+0x200004dd: 00 
+
+>
+[  15.14s] >>> mdw 0x40010434
+[  15.14s] mdw 0x40010434
+0x40010434: 00000000 
+
+>
+[  15.28s] >>> mdw 0x200004F4
+[  15.28s] mdw 0x200004F4
+0x200004f4: 00001b8b 
+
+>
+[  15.28s] ESTADO tras MODE largo a CONFIG: {'pc': 134240282, 'current_menu': 0, 'modeConfig': 0, 'valueConfig1': 0, 'debug_enabled': 0, 'sweep_active': 0, 'sweep_done': 0, 'sweep_level': 0, 'fans_active': 0, 'fans_fan': 0, 'fan_ccr1': 0, 'clock_ticks': 7051}
+[  15.39s] >>> resume
+[  15.39s] resume
+>
+[  15.39s] --- MODE hold=500 ms ---
+[  15.53s] >>> halt
+[  15.53s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x0800e412 msp: 0x2001ff40
+>
+[  15.67s] >>> mdw 0x40020000
+[  15.67s] mdw 0x40020000
+0x40020000: 68aa0fff 
+
+>
+[  15.81s] >>> mww 0x40020000 1755992063
+[  15.81s] mww 0x40020000 1755992063
+>
+[  15.95s] >>> mdw 0x40020014
+[  15.95s] mdw 0x40020014
+0x40020014: 00008000 
+
+>
+[  16.09s] >>> mww 0x40020014 32896
+[  16.09s] mww 0x40020014 32896
+>
+[  16.20s] >>> resume
+[  16.20s] resume
+>
+[  16.78s] >>> halt
+[  16.78s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Thread 
+xPSR: 0x21000000 pc: 0x080028ba msp: 0x2001ffb8
+>
+[  16.92s] >>> mdw 0x200004F4
+[  16.92s] mdw 0x200004F4
+0x200004f4: 00001e3c 
+
+>
+[  17.06s] >>> mdw 0x2000044C
+[  17.06s] mdw 0x2000044C
+0x2000044c: 00001bf9 
+
+>
+[  17.20s] >>> mdw 0x2000044C
+[  17.20s] mdw 0x2000044C
+0x2000044c: 00001bf9 
+
+>
+[  17.20s]     high_ticks=579 ms flag=0x00001BF9
+[  17.34s] >>> mww 0x2000044C 0
+[  17.34s] mww 0x2000044C 0
+>
+[  17.48s] >>> mdw 0x40020000
+[  17.48s] mdw 0x40020000
+0x40020000: 68aa4fff 
+
+>
+[  17.62s] >>> mww 0x40020000 1755975679
+[  17.62s] mww 0x40020000 1755975679
+>
+[  17.76s] >>> mdw 0x40020014
+[  17.76s] mdw 0x40020014
+0x40020014: 00008080 
+
+>
+[  17.90s] >>> mww 0x40020014 32768
+[  17.90s] mww 0x40020014 32768
+>
+[  18.01s] >>> resume
+[  18.01s] resume
+>
+[  18.57s] >>> halt
+[  18.57s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x08002348 msp: 0x2001ff20
+>
+[  18.73s] >>> reg pc
+[  18.73s] reg pc
+pc (/32): 0x08002348
+
+>
+[  18.87s] >>> mdb 0x20000684
+[  18.87s] mdb 0x20000684
+0x20000684: 01 
+
+>
+[  19.01s] >>> mdb 0x20000685
+[  19.01s] mdb 0x20000685
+0x20000685: 00 
+
+>
+[  19.15s] >>> mdb 0x20000687
+[  19.15s] mdb 0x20000687
+0x20000687: 00 
+
+>
+[  19.29s] >>> mdb 0x200004D4
+[  19.29s] mdb 0x200004D4
+0x200004d4: 00 
+
+>
+[  19.43s] >>> mdb 0x200004E4
+[  19.43s] mdb 0x200004E4
+0x200004e4: 00 
+
+>
+[  19.57s] >>> mdb 0x200004E5
+[  19.57s] mdb 0x200004E5
+0x200004e5: 00 
+
+>
+[  19.72s] >>> mdb 0x200004E6
+[  19.72s] mdb 0x200004E6
+0x200004e6: 00 
+
+>
+[  19.86s] >>> mdb 0x200004DC
+[  19.86s] mdb 0x200004DC
+0x200004dc: 00 
+
+>
+[  20.00s] >>> mdb 0x200004DD
+[  20.00s] mdb 0x200004DD
+0x200004dd: 00 
+
+>
+[  20.14s] >>> mdw 0x40010434
+[  20.14s] mdw 0x40010434
+0x40010434: 00000000 
+
+>
+[  20.28s] >>> mdw 0x200004F4
+[  20.28s] mdw 0x200004F4
+0x200004f4: 0000204e 
+
+>
+[  20.28s] ESTADO tras reintento MODE largo: {'pc': 134226760, 'current_menu': 1, 'modeConfig': 0, 'valueConfig1': 0, 'debug_enabled': 0, 'sweep_active': 0, 'sweep_done': 0, 'sweep_level': 0, 'fans_active': 0, 'fans_fan': 0, 'fan_ccr1': 0, 'clock_ticks': 8270}
+[  20.39s] >>> resume
+[  20.39s] resume
+>
+[  20.39s] --- MODE hold=60 ms ---
+[  20.53s] >>> halt
+[  20.53s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Thread 
+xPSR: 0x81000000 pc: 0x0800374a msp: 0x2001ffb8
+>
+[  20.67s] >>> mdw 0x40020000
+[  20.67s] mdw 0x40020000
+0x40020000: 68aa0fff 
+
+>
+[  20.81s] >>> mww 0x40020000 1755992063
+[  20.81s] mww 0x40020000 1755992063
+>
+[  20.95s] >>> mdw 0x40020014
+[  20.95s] mdw 0x40020014
+0x40020014: 00008000 
+
+>
+[  21.09s] >>> mww 0x40020014 32896
+[  21.09s] mww 0x40020014 32896
+>
+[  21.20s] >>> resume
+[  21.20s] resume
+>
+[  21.34s] >>> halt
+[  21.34s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(58)
+xPSR: 0x0100004a pc: 0x08003c82 msp: 0x2001ff18
+>
+[  21.48s] >>> mdw 0x200004F4
+[  21.48s] mdw 0x200004F4
+0x200004f4: 00002147 
+
+>
+[  21.62s] >>> mdw 0x2000044C
+[  21.62s] mdw 0x2000044C
+0x2000044c: 000020bd 
+
+>
+[  21.76s] >>> mdw 0x2000044C
+[  21.76s] mdw 0x2000044C
+0x2000044c: 000020bd 
+
+>
+[  21.76s]     high_ticks=138 ms flag=0x000020BD
+[  21.90s] >>> mww 0x2000044C 0
+[  21.90s] mww 0x2000044C 0
+>
+[  22.04s] >>> mdw 0x40020000
+[  22.04s] mdw 0x40020000
+0x40020000: 68aa4fff 
+
+>
+[  22.18s] >>> mww 0x40020000 1755975679
+[  22.18s] mww 0x40020000 1755975679
+>
+[  22.32s] >>> mdw 0x40020014
+[  22.32s] mdw 0x40020014
+0x40020014: 00008080 
+
+>
+[  22.46s] >>> mww 0x40020014 32768
+[  22.46s] mww 0x40020014 32768
+>
+[  22.57s] >>> resume
+[  22.57s] resume
+>
+[  23.13s] >>> halt
+[  23.13s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x08002344 msp: 0x2001ff28
+>
+[  23.29s] >>> reg pc
+[  23.29s] reg pc
+pc (/32): 0x08002344
+
+>
+[  23.43s] >>> mdb 0x20000684
+[  23.43s] mdb 0x20000684
+0x20000684: 01 
+
+>
+[  23.57s] >>> mdb 0x20000685
+[  23.57s] mdb 0x20000685
+0x20000685: 01 
+
+>
+[  23.71s] >>> mdb 0x20000687
+[  23.71s] mdb 0x20000687
+0x20000687: 00 
+
+>
+[  23.85s] >>> mdb 0x200004D4
+[  23.85s] mdb 0x200004D4
+0x200004d4: 00 
+
+>
+[  23.99s] >>> mdb 0x200004E4
+[  23.99s] mdb 0x200004E4
+0x200004e4: 00 
+
+>
+[  24.13s] >>> mdb 0x200004E5
+[  24.13s] mdb 0x200004E5
+0x200004e5: 00 
+
+>
+[  24.27s] >>> mdb 0x200004E6
+[  24.27s] mdb 0x200004E6
+0x200004e6: 00 
+
+>
+[  24.41s] >>> mdb 0x200004DC
+[  24.41s] mdb 0x200004DC
+0x200004dc: 00 
+
+>
+[  24.55s] >>> mdb 0x200004DD
+[  24.55s] mdb 0x200004DD
+0x200004dd: 00 
+
+>
+[  24.69s] >>> mdw 0x40010434
+[  24.69s] mdw 0x40010434
+0x40010434: 00000000 
+
+>
+[  24.83s] >>> mdw 0x200004F4
+[  24.83s] mdw 0x200004F4
+0x200004f4: 00002359 
+
+>
+[  24.83s] ESTADO tras MODE corto a DEBUG: {'pc': 134226756, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 0, 'debug_enabled': 0, 'sweep_active': 0, 'sweep_done': 0, 'sweep_level': 0, 'fans_active': 0, 'fans_fan': 0, 'fan_ccr1': 0, 'clock_ticks': 9049}
+[  24.94s] >>> resume
+[  24.94s] resume
+>
+[  25.06s] >>> halt
+[  25.06s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x8100000f pc: 0x08004028 msp: 0x2001fd18
+>
+[  25.20s] >>> mww 0x200005E0 200
+[  25.20s] mww 0x200005E0 200
+>
+[  25.31s] >>> resume
+[  25.31s] resume
+>
+[  25.63s] >>> halt
+[  25.63s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01001848 pc: 0x0800e41a msp: 0x2001ff30
+>
+[  25.78s] >>> mdb 0x20000687
+[  25.78s] mdb 0x20000687
+0x20000687: 01 
+
+>
+[  25.78s]     rueda 1/11: valueConfig[1]=1
+[  25.89s] >>> resume
+[  25.89s] resume
+>
+[  26.01s] >>> halt
+[  26.01s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x0800e41c msp: 0x2001ff30
+>
+[  26.15s] >>> mww 0x200005E0 200
+[  26.15s] mww 0x200005E0 200
+>
+[  26.26s] >>> resume
+[  26.26s] resume
+>
+[  26.58s] >>> halt
+[  26.58s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x8100000f pc: 0x080040e2 msp: 0x2001fdb8
+>
+[  26.72s] >>> mdb 0x20000687
+[  26.72s] mdb 0x20000687
+0x20000687: 02 
+
+>
+[  26.72s]     rueda 2/11: valueConfig[1]=2
+[  26.83s] >>> resume
+[  26.83s] resume
+>
+[  26.95s] >>> halt
+[  26.95s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x21000048 pc: 0x08005b6a msp: 0x2001ff58
+>
+[  27.09s] >>> mww 0x200005E0 200
+[  27.09s] mww 0x200005E0 200
+>
+[  27.20s] >>> resume
+[  27.20s] resume
+>
+[  27.52s] >>> halt
+[  27.52s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(58)
+xPSR: 0x0100004a pc: 0x08005936 msp: 0x2001ff58
+>
+[  27.66s] >>> mdb 0x20000687
+[  27.66s] mdb 0x20000687
+0x20000687: 03 
+
+>
+[  27.66s]     rueda 3/11: valueConfig[1]=3
+[  27.77s] >>> resume
+[  27.77s] resume
+>
+[  27.89s] >>> halt
+[  27.89s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x8100000f pc: 0x080045fa msp: 0x2001fde8
+>
+[  28.03s] >>> mww 0x200005E0 200
+[  28.03s] mww 0x200005E0 200
+>
+[  28.14s] >>> resume
+[  28.14s] resume
+>
+[  28.46s] >>> halt
+[  28.46s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x0800231a msp: 0x2001ff48
+>
+[  28.60s] >>> mdb 0x20000687
+[  28.60s] mdb 0x20000687
+0x20000687: 04 
+
+>
+[  28.60s]     rueda 4/11: valueConfig[1]=4
+[  28.71s] >>> resume
+[  28.71s] resume
+>
+[  28.83s] >>> halt
+[  28.83s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(58)
+xPSR: 0x0100004a pc: 0x08005936 msp: 0x2001ff60
+>
+[  28.97s] >>> mww 0x200005E0 200
+[  28.97s] mww 0x200005E0 200
+>
+[  29.08s] >>> resume
+[  29.08s] resume
+>
+[  29.40s] >>> halt
+[  29.40s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x0800234c msp: 0x2001ff60
+>
+[  29.54s] >>> mdb 0x20000687
+[  29.54s] mdb 0x20000687
+0x20000687: 05 
+
+>
+[  29.54s]     rueda 5/11: valueConfig[1]=5
+[  29.65s] >>> resume
+[  29.65s] resume
+>
+[  29.77s] >>> halt
+[  29.77s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x08002344 msp: 0x2001ff20
+>
+[  29.91s] >>> mww 0x200005E0 200
+[  29.91s] mww 0x200005E0 200
+>
+[  30.02s] >>> resume
+[  30.02s] resume
+>
+[  30.34s] >>> halt
+[  30.34s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(58)
+xPSR: 0x0100004a pc: 0x08005b96 msp: 0x2001ff70
+>
+[  30.48s] >>> mdb 0x20000687
+[  30.48s] mdb 0x20000687
+0x20000687: 06 
+
+>
+[  30.48s]     rueda 6/11: valueConfig[1]=6
+[  30.59s] >>> resume
+[  30.59s] resume
+>
+[  30.71s] >>> halt
+[  30.71s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x6100000f pc: 0x08004600 msp: 0x2001fdd8
+>
+[  30.85s] >>> mww 0x200005E0 200
+[  30.85s] mww 0x200005E0 200
+>
+[  30.96s] >>> resume
+[  30.96s] resume
+>
+[  31.28s] >>> halt
+[  31.28s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x0800e410 msp: 0x2001ff08
+>
+[  31.42s] >>> mdb 0x20000687
+[  31.42s] mdb 0x20000687
+0x20000687: 07 
+
+>
+[  31.42s]     rueda 7/11: valueConfig[1]=7
+[  31.53s] >>> resume
+[  31.53s] resume
+>
+[  31.65s] >>> halt
+[  31.65s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x0800560e msp: 0x2001fef8
+>
+[  31.79s] >>> mww 0x200005E0 200
+[  31.79s] mww 0x200005E0 200
+>
+[  31.90s] >>> resume
+[  31.90s] resume
+>
+[  32.22s] >>> halt
+[  32.22s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x0800561a msp: 0x2001ff58
+>
+[  32.37s] >>> mdb 0x20000687
+[  32.37s] mdb 0x20000687
+0x20000687: 08 
+
+>
+[  32.37s]     rueda 8/11: valueConfig[1]=8
+[  32.48s] >>> resume
+[  32.48s] resume
+>
+[  32.60s] >>> halt
+[  32.60s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x0800e414 msp: 0x2001ff50
+>
+[  32.74s] >>> mww 0x200005E0 200
+[  32.74s] mww 0x200005E0 200
+>
+[  32.85s] >>> resume
+[  32.85s] resume
+>
+[  33.17s] >>> halt
+[  33.17s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x21000048 pc: 0x0800234a msp: 0x2001ff30
+>
+[  33.31s] >>> mdb 0x20000687
+[  33.31s] mdb 0x20000687
+0x20000687: 09 
+
+>
+[  33.31s]     rueda 9/11: valueConfig[1]=9
+[  33.42s] >>> resume
+[  33.42s] resume
+>
+[  33.54s] >>> halt
+[  33.54s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x8100000f pc: 0x080041e0 msp: 0x2001fdb8
+>
+[  33.68s] >>> mww 0x200005E0 200
+[  33.68s] mww 0x200005E0 200
+>
+[  33.79s] >>> resume
+[  33.79s] resume
+>
+[  34.11s] >>> halt
+[  34.11s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Thread 
+xPSR: 0x21000000 pc: 0x08002592 msp: 0x2001ffd8
+>
+[  34.25s] >>> mdb 0x20000687
+[  34.25s] mdb 0x20000687
+0x20000687: 0a 
+
+>
+[  34.25s]     rueda 10/11: valueConfig[1]=10
+[  34.36s] >>> resume
+[  34.36s] resume
+>
+[  34.48s] >>> halt
+[  34.48s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x0800e410 msp: 0x2001ff50
+>
+[  34.62s] >>> mww 0x200005E0 200
+[  34.62s] mww 0x200005E0 200
+>
+[  34.73s] >>> resume
+[  34.73s] resume
+>
+[  35.05s] >>> halt
+[  35.05s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x8100000f pc: 0x08004268 msp: 0x2001fde0
+>
+[  35.19s] >>> mdb 0x20000687
+[  35.19s] mdb 0x20000687
+0x20000687: 0b 
+
+>
+[  35.19s]     rueda 11/11: valueConfig[1]=11
+[  35.30s] >>> resume
+[  35.30s] resume
+>
+[  35.30s] --- SELECT hold=60 ms ---
+[  35.44s] >>> halt
+[  35.44s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x08005b58 msp: 0x2001ff38
+>
+[  35.58s] >>> mdw 0x40020000
+[  35.58s] mdw 0x40020000
+0x40020000: 68aa0fff 
+
+>
+[  35.72s] >>> mww 0x40020000 1755979775
+[  35.72s] mww 0x40020000 1755979775
+>
+[  35.86s] >>> mdw 0x40020014
+[  35.86s] mdw 0x40020014
+0x40020014: 00008000 
+
+>
+[  36.00s] >>> mww 0x40020014 32832
+[  36.00s] mww 0x40020014 32832
+>
+[  36.11s] >>> resume
+[  36.11s] resume
+>
+[  36.25s] >>> halt
+[  36.25s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x0800e412 msp: 0x2001ff08
+>
+[  36.39s] >>> mdw 0x200004F4
+[  36.39s] mdw 0x200004F4
+0x200004f4: 00003657 
+
+>
+[  36.53s] >>> mdw 0x20000450
+[  36.53s] mdw 0x20000450
+0x20000450: 000035cc 
+
+>
+[  36.67s] >>> mdw 0x20000450
+[  36.67s] mdw 0x20000450
+0x20000450: 000035cc 
+
+>
+[  36.67s]     high_ticks=139 ms flag=0x000035CC
+[  36.81s] >>> mww 0x20000450 0
+[  36.81s] mww 0x20000450 0
+>
+[  36.95s] >>> mdw 0x40020000
+[  36.95s] mdw 0x40020000
+0x40020000: 68aa1fff 
+
+>
+[  37.09s] >>> mww 0x40020000 1755975679
+[  37.09s] mww 0x40020000 1755975679
+>
+[  37.23s] >>> mdw 0x40020014
+[  37.23s] mdw 0x40020014
+0x40020014: 00008040 
+
+>
+[  37.37s] >>> mww 0x40020014 32768
+[  37.37s] mww 0x40020014 32768
+>
+[  37.48s] >>> resume
+[  37.48s] resume
+>
+[  38.54s] >>> halt
+[  38.54s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x0800e412 msp: 0x2001fca8
+>
+[  38.70s] >>> reg pc
+[  38.70s] reg pc
+pc (/32): 0x0800e412
+
+>
+[  38.84s] >>> mdb 0x20000684
+[  38.84s] mdb 0x20000684
+0x20000684: 01 
+
+>
+[  38.99s] >>> mdb 0x20000685
+[  38.99s] mdb 0x20000685
+0x20000685: 01 
+
+>
+[  39.13s] >>> mdb 0x20000687
+[  39.13s] mdb 0x20000687
+0x20000687: 0b 
+
+>
+[  39.27s] >>> mdb 0x200004D4
+[  39.27s] mdb 0x200004D4
+0x200004d4: 01 
+
+>
+[  39.41s] >>> mdb 0x200004E4
+[  39.41s] mdb 0x200004E4
+0x200004e4: 01 
+
+>
+[  39.55s] >>> mdb 0x200004E5
+[  39.55s] mdb 0x200004E5
+0x200004e5: 00 
+
+>
+[  39.69s] >>> mdb 0x200004E6
+[  39.69s] mdb 0x200004E6
+0x200004e6: 00 
+
+>
+[  39.83s] >>> mdb 0x200004DC
+[  39.83s] mdb 0x200004DC
+0x200004dc: 00 
+
+>
+[  39.97s] >>> mdb 0x200004DD
+[  39.97s] mdb 0x200004DD
+0x200004dd: 00 
+
+>
+[  40.11s] >>> mdw 0x40010434
+[  40.11s] mdw 0x40010434
+0x40010434: 00000000 
+
+>
+[  40.25s] >>> mdw 0x200004F4
+[  40.25s] mdw 0x200004F4
+0x200004f4: 00003a5d 
+
+>
+[  40.25s] ESTADO barrido 1 activo: {'pc': 134276114, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 11, 'debug_enabled': 1, 'sweep_active': 1, 'sweep_done': 0, 'sweep_level': 0, 'fans_active': 0, 'fans_fan': 0, 'fan_ccr1': 0, 'clock_ticks': 14941}
+[  40.36s] >>> resume
+[  40.36s] resume
+>
+[  40.36s] CHECK first.active: PASS ({'pc': 134276114, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 11, 'debug_enabled': 1, 'sweep_active': 1, 'sweep_done': 0, 'sweep_level': 0, 'fans_active': 0, 'fans_fan': 0, 'fan_ccr1': 0, 'clock_ticks': 14941})
+[  92.50s] >>> halt
+[  92.50s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01001848 pc: 0x0800e41a msp: 0x2001ff40
+>
+[  92.66s] >>> reg pc
+[  92.66s] reg pc
+pc (/32): 0x0800e41a
+
+>
+[  92.80s] >>> mdb 0x20000684
+[  92.80s] mdb 0x20000684
+0x20000684: 01 
+
+>
+[  92.94s] >>> mdb 0x20000685
+[  92.94s] mdb 0x20000685
+0x20000685: 01 
+
+>
+[  93.08s] >>> mdb 0x20000687
+[  93.08s] mdb 0x20000687
+0x20000687: 0b 
+
+>
+[  93.22s] >>> mdb 0x200004D4
+[  93.22s] mdb 0x200004D4
+0x200004d4: 01 
+
+>
+[  93.36s] >>> mdb 0x200004E4
+[  93.36s] mdb 0x200004E4
+0x200004e4: 00 
+
+>
+[  93.50s] >>> mdb 0x200004E5
+[  93.50s] mdb 0x200004E5
+0x200004e5: 01 
+
+>
+[  93.64s] >>> mdb 0x200004E6
+[  93.64s] mdb 0x200004E6
+0x200004e6: 05 
+
+>
+[  93.78s] >>> mdb 0x200004DC
+[  93.78s] mdb 0x200004DC
+0x200004dc: 00 
+
+>
+[  93.92s] >>> mdb 0x200004DD
+[  93.92s] mdb 0x200004DD
+0x200004dd: 00 
+
+>
+[  94.06s] >>> mdw 0x40010434
+[  94.06s] mdw 0x40010434
+0x40010434: 00000000 
+
+>
+[  94.20s] >>> mdw 0x200004F4
+[  94.20s] mdw 0x200004F4
+0x200004f4: 000105eb 
+
+>
+[  94.20s] ESTADO barrido 1 terminado: {'pc': 134276122, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 11, 'debug_enabled': 1, 'sweep_active': 0, 'sweep_done': 1, 'sweep_level': 5, 'fans_active': 0, 'fans_fan': 0, 'fan_ccr1': 0, 'clock_ticks': 67051}
+[  94.31s] >>> resume
+[  94.31s] resume
+>
+[  94.31s] CHECK first.done: PASS ({'pc': 134276122, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 11, 'debug_enabled': 1, 'sweep_active': 0, 'sweep_done': 1, 'sweep_level': 5, 'fans_active': 0, 'fans_fan': 0, 'fan_ccr1': 0, 'clock_ticks': 67051})
+[  94.31s] CHECK first.fan0: PASS (0)
+[  94.31s] --- SELECT hold=60 ms ---
+[  94.45s] >>> halt
+[  94.45s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x8100000f pc: 0x0800426a msp: 0x2001fd90
+>
+[  94.59s] >>> mdw 0x40020000
+[  94.59s] mdw 0x40020000
+0x40020000: 68aa0fff 
+
+>
+[  94.73s] >>> mww 0x40020000 1755979775
+[  94.73s] mww 0x40020000 1755979775
+>
+[  94.87s] >>> mdw 0x40020014
+[  94.87s] mdw 0x40020014
+0x40020014: 00008000 
+
+>
+[  95.01s] >>> mww 0x40020014 32832
+[  95.01s] mww 0x40020014 32832
+>
+[  95.12s] >>> resume
+[  95.12s] resume
+>
+[  95.26s] >>> halt
+[  95.26s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x0800e412 msp: 0x2001fee0
+>
+[  95.40s] >>> mdw 0x200004F4
+[  95.40s] mdw 0x200004F4
+0x200004f4: 000106e4 
+
+>
+[  95.54s] >>> mdw 0x20000450
+[  95.54s] mdw 0x20000450
+0x20000450: 0001065a 
+
+>
+[  95.68s] >>> mdw 0x20000450
+[  95.68s] mdw 0x20000450
+0x20000450: 0001065a 
+
+>
+[  95.68s]     high_ticks=138 ms flag=0x0001065A
+[  95.82s] >>> mww 0x20000450 0
+[  95.82s] mww 0x20000450 0
+>
+[  95.97s] >>> mdw 0x40020000
+[  95.97s] mdw 0x40020000
+0x40020000: 68aa1fff 
+
+>
+[  96.11s] >>> mww 0x40020000 1755975679
+[  96.11s] mww 0x40020000 1755975679
+>
+[  96.25s] >>> mdw 0x40020014
+[  96.25s] mdw 0x40020014
+0x40020014: 00008040 
+
+>
+[  96.39s] >>> mww 0x40020014 32768
+[  96.39s] mww 0x40020014 32768
+>
+[  96.50s] >>> resume
+[  96.50s] resume
+>
+[  97.56s] >>> halt
+[  97.56s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x8100000f pc: 0x0800575a msp: 0x2001ff20
+>
+[  97.72s] >>> reg pc
+[  97.72s] reg pc
+pc (/32): 0x0800575a
+
+>
+[  97.86s] >>> mdb 0x20000684
+[  97.86s] mdb 0x20000684
+0x20000684: 01 
+
+>
+[  98.00s] >>> mdb 0x20000685
+[  98.00s] mdb 0x20000685
+0x20000685: 01 
+
+>
+[  98.14s] >>> mdb 0x20000687
+[  98.14s] mdb 0x20000687
+0x20000687: 00 
+
+>
+[  98.28s] >>> mdb 0x200004D4
+[  98.28s] mdb 0x200004D4
+0x200004d4: 00 
+
+>
+[  98.42s] >>> mdb 0x200004E4
+[  98.42s] mdb 0x200004E4
+0x200004e4: 00 
+
+>
+[  98.56s] >>> mdb 0x200004E5
+[  98.56s] mdb 0x200004E5
+0x200004e5: 00 
+
+>
+[  98.70s] >>> mdb 0x200004E6
+[  98.70s] mdb 0x200004E6
+0x200004e6: 00 
+
+>
+[  98.84s] >>> mdb 0x200004DC
+[  98.84s] mdb 0x200004DC
+0x200004dc: 00 
+
+>
+[  98.98s] >>> mdb 0x200004DD
+[  98.98s] mdb 0x200004DD
+0x200004dd: 00 
+
+>
+[  99.12s] >>> mdw 0x40010434
+[  99.12s] mdw 0x40010434
+0x40010434: 00000000 
+
+>
+[  99.26s] >>> mdw 0x200004F4
+[  99.26s] mdw 0x200004F4
+0x200004f4: 00010aea 
+
+>
+[  99.26s] ESTADO tras salir 1: {'pc': 134240090, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 0, 'debug_enabled': 0, 'sweep_active': 0, 'sweep_done': 0, 'sweep_level': 0, 'fans_active': 0, 'fans_fan': 0, 'fan_ccr1': 0, 'clock_ticks': 68330}
+[  99.37s] >>> resume
+[  99.37s] resume
+>
+[  99.37s] CHECK stop.reset: PASS ({'pc': 134240090, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 0, 'debug_enabled': 0, 'sweep_active': 0, 'sweep_done': 0, 'sweep_level': 0, 'fans_active': 0, 'fans_fan': 0, 'fan_ccr1': 0, 'clock_ticks': 68330})
+[  99.49s] >>> halt
+[  99.49s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x0800e412 msp: 0x2001ff48
+>
+[  99.63s] >>> mww 0x200005E0 200
+[  99.63s] mww 0x200005E0 200
+>
+[  99.74s] >>> resume
+[  99.74s] resume
+>
+[ 100.06s] >>> halt
+[ 100.06s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Thread 
+xPSR: 0x41000c00 pc: 0x0800c05c msp: 0x2001ffc8
+>
+[ 100.20s] >>> mdb 0x20000687
+[ 100.20s] mdb 0x20000687
+0x20000687: 01 
+
+>
+[ 100.20s]     rueda 1/11: valueConfig[1]=1
+[ 100.31s] >>> resume
+[ 100.31s] resume
+>
+[ 100.43s] >>> halt
+[ 100.43s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x8100000f pc: 0x0800352a msp: 0x2001fea8
+>
+[ 100.57s] >>> mww 0x200005E0 200
+[ 100.57s] mww 0x200005E0 200
+>
+[ 100.68s] >>> resume
+[ 100.68s] resume
+>
+[ 101.00s] >>> halt
+[ 101.00s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x0800e414 msp: 0x2001ff50
+>
+[ 101.14s] >>> mdb 0x20000687
+[ 101.14s] mdb 0x20000687
+0x20000687: 02 
+
+>
+[ 101.14s]     rueda 2/11: valueConfig[1]=2
+[ 101.25s] >>> resume
+[ 101.25s] resume
+>
+[ 101.37s] >>> halt
+[ 101.37s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x61000048 pc: 0x0800d7c4 msp: 0x2001ff44
+>
+[ 101.51s] >>> mww 0x200005E0 200
+[ 101.51s] mww 0x200005E0 200
+>
+[ 101.63s] >>> resume
+[ 101.63s] resume
+>
+[ 101.95s] >>> halt
+[ 101.95s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x08005682 msp: 0x2001ff60
+>
+[ 102.09s] >>> mdb 0x20000687
+[ 102.09s] mdb 0x20000687
+0x20000687: 03 
+
+>
+[ 102.09s]     rueda 3/11: valueConfig[1]=3
+[ 102.20s] >>> resume
+[ 102.20s] resume
+>
+[ 102.32s] >>> halt
+[ 102.32s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01001848 pc: 0x0800e41a msp: 0x2001ff30
+>
+[ 102.46s] >>> mww 0x200005E0 200
+[ 102.46s] mww 0x200005E0 200
+>
+[ 102.57s] >>> resume
+[ 102.57s] resume
+>
+[ 102.89s] >>> halt
+[ 102.89s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x0800568e msp: 0x2001ff40
+>
+[ 103.03s] >>> mdb 0x20000687
+[ 103.03s] mdb 0x20000687
+0x20000687: 04 
+
+>
+[ 103.03s]     rueda 4/11: valueConfig[1]=4
+[ 103.14s] >>> resume
+[ 103.14s] resume
+>
+[ 103.26s] >>> halt
+[ 103.26s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x61000048 pc: 0x0800d7c4 msp: 0x2001ff74
+>
+[ 103.40s] >>> mww 0x200005E0 200
+[ 103.40s] mww 0x200005E0 200
+>
+[ 103.51s] >>> resume
+[ 103.51s] resume
+>
+[ 103.83s] >>> halt
+[ 103.83s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x0800e410 msp: 0x2001ff50
+>
+[ 103.97s] >>> mdb 0x20000687
+[ 103.97s] mdb 0x20000687
+0x20000687: 05 
+
+>
+[ 103.97s]     rueda 5/11: valueConfig[1]=5
+[ 104.08s] >>> resume
+[ 104.08s] resume
+>
+[ 104.20s] >>> halt
+[ 104.20s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x0800231a msp: 0x2001ff28
+>
+[ 104.34s] >>> mww 0x200005E0 200
+[ 104.34s] mww 0x200005E0 200
+>
+[ 104.45s] >>> resume
+[ 104.45s] resume
+>
+[ 104.77s] >>> halt
+[ 104.77s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x0100000f pc: 0x08004282 msp: 0x2001fd90
+>
+[ 104.91s] >>> mdb 0x20000687
+[ 104.91s] mdb 0x20000687
+0x20000687: 06 
+
+>
+[ 104.91s]     rueda 6/11: valueConfig[1]=6
+[ 105.02s] >>> resume
+[ 105.02s] resume
+>
+[ 105.14s] >>> halt
+[ 105.14s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(58)
+xPSR: 0x8100004a pc: 0x0800d7fe msp: 0x2001ff5c
+>
+[ 105.28s] >>> mww 0x200005E0 200
+[ 105.28s] mww 0x200005E0 200
+>
+[ 105.39s] >>> resume
+[ 105.39s] resume
+>
+[ 105.71s] >>> halt
+[ 105.71s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x08002348 msp: 0x2001ff10
+>
+[ 105.85s] >>> mdb 0x20000687
+[ 105.85s] mdb 0x20000687
+0x20000687: 07 
+
+>
+[ 105.85s]     rueda 7/11: valueConfig[1]=7
+[ 105.96s] >>> resume
+[ 105.96s] resume
+>
+[ 106.08s] >>> halt
+[ 106.08s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x08002348 msp: 0x2001ff30
+>
+[ 106.22s] >>> mww 0x200005E0 200
+[ 106.22s] mww 0x200005E0 200
+>
+[ 106.33s] >>> resume
+[ 106.33s] resume
+>
+[ 106.65s] >>> halt
+[ 106.65s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Thread 
+xPSR: 0x01000000 pc: 0x08002dbe msp: 0x2001ffb8
+>
+[ 106.79s] >>> mdb 0x20000687
+[ 106.80s] mdb 0x20000687
+0x20000687: 08 
+
+>
+[ 106.80s]     rueda 8/11: valueConfig[1]=8
+[ 106.91s] >>> resume
+[ 106.91s] resume
+>
+[ 107.03s] >>> halt
+[ 107.03s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x6100000f pc: 0x08004278 msp: 0x2001fd70
+>
+[ 107.17s] >>> mww 0x200005E0 200
+[ 107.17s] mww 0x200005E0 200
+>
+[ 107.28s] >>> resume
+[ 107.28s] resume
+>
+[ 107.60s] >>> halt
+[ 107.60s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01001848 pc: 0x0800e41a msp: 0x2001ff30
+>
+[ 107.74s] >>> mdb 0x20000687
+[ 107.74s] mdb 0x20000687
+0x20000687: 09 
+
+>
+[ 107.74s]     rueda 9/11: valueConfig[1]=9
+[ 107.85s] >>> resume
+[ 107.85s] resume
+>
+[ 107.97s] >>> halt
+[ 107.97s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x08005644 msp: 0x2001ff48
+>
+[ 108.11s] >>> mww 0x200005E0 200
+[ 108.11s] mww 0x200005E0 200
+>
+[ 108.22s] >>> resume
+[ 108.22s] resume
+>
+[ 108.54s] >>> halt
+[ 108.54s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x5100000f pc: 0x08004026 msp: 0x2001fd90
+>
+[ 108.68s] >>> mdb 0x20000687
+[ 108.68s] mdb 0x20000687
+0x20000687: 0a 
+
+>
+[ 108.68s]     rueda 10/11: valueConfig[1]=10
+[ 108.79s] >>> resume
+[ 108.79s] resume
+>
+[ 108.91s] >>> halt
+[ 108.91s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01001848 pc: 0x0800e41a msp: 0x2001ff40
+>
+[ 109.05s] >>> mww 0x200005E0 200
+[ 109.05s] mww 0x200005E0 200
+>
+[ 109.16s] >>> resume
+[ 109.16s] resume
+>
+[ 109.48s] >>> halt
+[ 109.48s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x08002344 msp: 0x2001ff38
+>
+[ 109.62s] >>> mdb 0x20000687
+[ 109.62s] mdb 0x20000687
+0x20000687: 0b 
+
+>
+[ 109.62s]     rueda 11/11: valueConfig[1]=11
+[ 109.73s] >>> resume
+[ 109.73s] resume
+>
+[ 109.73s] --- SELECT hold=60 ms ---
+[ 109.87s] >>> halt
+[ 109.87s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x2100000f pc: 0x0800bc0e msp: 0x2001fe78
+>
+[ 110.01s] >>> mdw 0x40020000
+[ 110.01s] mdw 0x40020000
+0x40020000: 68aa0fff 
+
+>
+[ 110.15s] >>> mww 0x40020000 1755979775
+[ 110.15s] mww 0x40020000 1755979775
+>
+[ 110.29s] >>> mdw 0x40020014
+[ 110.29s] mdw 0x40020014
+0x40020014: 00008000 
+
+>
+[ 110.43s] >>> mww 0x40020014 32832
+[ 110.43s] mww 0x40020014 32832
+>
+[ 110.54s] >>> resume
+[ 110.54s] resume
+>
+[ 110.68s] >>> halt
+[ 110.68s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x8100000f pc: 0x0800580e msp: 0x2001feb8
+>
+[ 110.82s] >>> mdw 0x200004F4
+[ 110.82s] mdw 0x200004F4
+0x200004f4: 00011de8 
+
+>
+[ 110.96s] >>> mdw 0x20000450
+[ 110.96s] mdw 0x20000450
+0x20000450: 00011d5d 
+
+>
+[ 111.10s] >>> mdw 0x20000450
+[ 111.10s] mdw 0x20000450
+0x20000450: 00011d5d 
+
+>
+[ 111.10s]     high_ticks=139 ms flag=0x00011D5D
+[ 111.24s] >>> mww 0x20000450 0
+[ 111.24s] mww 0x20000450 0
+>
+[ 111.38s] >>> mdw 0x40020000
+[ 111.38s] mdw 0x40020000
+0x40020000: 68aa1fff 
+
+>
+[ 111.52s] >>> mww 0x40020000 1755975679
+[ 111.52s] mww 0x40020000 1755975679
+>
+[ 111.66s] >>> mdw 0x40020014
+[ 111.66s] mdw 0x40020014
+0x40020014: 00008040 
+
+>
+[ 111.80s] >>> mww 0x40020014 32768
+[ 111.80s] mww 0x40020014 32768
+>
+[ 111.91s] >>> resume
+[ 111.91s] resume
+>
+[ 112.97s] >>> halt
+[ 112.97s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x08002348 msp: 0x2001fcb8
+>
+[ 113.13s] >>> reg pc
+[ 113.13s] reg pc
+pc (/32): 0x08002348
+
+>
+[ 113.27s] >>> mdb 0x20000684
+[ 113.27s] mdb 0x20000684
+0x20000684: 01 
+
+>
+[ 113.41s] >>> mdb 0x20000685
+[ 113.41s] mdb 0x20000685
+0x20000685: 01 
+
+>
+[ 113.55s] >>> mdb 0x20000687
+[ 113.55s] mdb 0x20000687
+0x20000687: 0b 
+
+>
+[ 113.69s] >>> mdb 0x200004D4
+[ 113.69s] mdb 0x200004D4
+0x200004d4: 01 
+
+>
+[ 113.84s] >>> mdb 0x200004E4
+[ 113.84s] mdb 0x200004E4
+0x200004e4: 01 
+
+>
+[ 113.98s] >>> mdb 0x200004E5
+[ 113.98s] mdb 0x200004E5
+0x200004e5: 00 
+
+>
+[ 114.12s] >>> mdb 0x200004E6
+[ 114.12s] mdb 0x200004E6
+0x200004e6: 00 
+
+>
+[ 114.26s] >>> mdb 0x200004DC
+[ 114.26s] mdb 0x200004DC
+0x200004dc: 00 
+
+>
+[ 114.40s] >>> mdb 0x200004DD
+[ 114.40s] mdb 0x200004DD
+0x200004dd: 00 
+
+>
+[ 114.54s] >>> mdw 0x40010434
+[ 114.54s] mdw 0x40010434
+0x40010434: 00000000 
+
+>
+[ 114.68s] >>> mdw 0x200004F4
+[ 114.68s] mdw 0x200004F4
+0x200004f4: 000121ed 
+
+>
+[ 114.68s] ESTADO barrido 2 activo: {'pc': 134226760, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 11, 'debug_enabled': 1, 'sweep_active': 1, 'sweep_done': 0, 'sweep_level': 0, 'fans_active': 0, 'fans_fan': 0, 'fan_ccr1': 0, 'clock_ticks': 74221}
+[ 114.79s] >>> resume
+[ 114.79s] resume
+>
+[ 114.79s] CHECK repeat.start: PASS ({'pc': 134226760, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 11, 'debug_enabled': 1, 'sweep_active': 1, 'sweep_done': 0, 'sweep_level': 0, 'fans_active': 0, 'fans_fan': 0, 'fan_ccr1': 0, 'clock_ticks': 74221})
+[ 114.79s] --- SELECT hold=60 ms ---
+[ 114.93s] >>> halt
+[ 114.93s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Thread 
+xPSR: 0x21000000 pc: 0x0800b932 msp: 0x2001fd34
+>
+[ 115.07s] >>> mdw 0x40020000
+[ 115.07s] mdw 0x40020000
+0x40020000: 68aa0fff 
+
+>
+[ 115.21s] >>> mww 0x40020000 1755979775
+[ 115.21s] mww 0x40020000 1755979775
+>
+[ 115.35s] >>> mdw 0x40020014
+[ 115.35s] mdw 0x40020014
+0x40020014: 00008000 
+
+>
+[ 115.49s] >>> mww 0x40020014 32832
+[ 115.49s] mww 0x40020014 32832
+>
+[ 115.60s] >>> resume
+[ 115.60s] resume
+>
+[ 115.74s] >>> halt
+[ 115.74s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x8100000f pc: 0x08004fba msp: 0x2001fe40
+>
+[ 115.88s] >>> mdw 0x200004F4
+[ 115.88s] mdw 0x200004F4
+0x200004f4: 000122e7 
+
+>
+[ 116.02s] >>> mdw 0x20000450
+[ 116.02s] mdw 0x20000450
+0x20000450: 0001225c 
+
+>
+[ 116.16s] >>> mdw 0x20000450
+[ 116.16s] mdw 0x20000450
+0x20000450: 0001225c 
+
+>
+[ 116.16s]     high_ticks=139 ms flag=0x0001225C
+[ 116.30s] >>> mww 0x20000450 0
+[ 116.30s] mww 0x20000450 0
+>
+[ 116.44s] >>> mdw 0x40020000
+[ 116.44s] mdw 0x40020000
+0x40020000: 68aa1fff 
+
+>
+[ 116.58s] >>> mww 0x40020000 1755975679
+[ 116.58s] mww 0x40020000 1755975679
+>
+[ 116.72s] >>> mdw 0x40020014
+[ 116.72s] mdw 0x40020014
+0x40020014: 00008040 
+
+>
+[ 116.86s] >>> mww 0x40020014 32768
+[ 116.86s] mww 0x40020014 32768
+>
+[ 116.97s] >>> resume
+[ 116.97s] resume
+>
+[ 118.03s] >>> halt
+[ 118.03s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x080055f0 msp: 0x2001ff30
+>
+[ 118.19s] >>> reg pc
+[ 118.19s] reg pc
+pc (/32): 0x080055f0
+
+>
+[ 118.33s] >>> mdb 0x20000684
+[ 118.33s] mdb 0x20000684
+0x20000684: 01 
+
+>
+[ 118.47s] >>> mdb 0x20000685
+[ 118.47s] mdb 0x20000685
+0x20000685: 01 
+
+>
+[ 118.61s] >>> mdb 0x20000687
+[ 118.61s] mdb 0x20000687
+0x20000687: 00 
+
+>
+[ 118.75s] >>> mdb 0x200004D4
+[ 118.75s] mdb 0x200004D4
+0x200004d4: 00 
+
+>
+[ 118.89s] >>> mdb 0x200004E4
+[ 118.89s] mdb 0x200004E4
+0x200004e4: 00 
+
+>
+[ 119.03s] >>> mdb 0x200004E5
+[ 119.03s] mdb 0x200004E5
+0x200004e5: 00 
+
+>
+[ 119.17s] >>> mdb 0x200004E6
+[ 119.17s] mdb 0x200004E6
+0x200004e6: 00 
+
+>
+[ 119.31s] >>> mdb 0x200004DC
+[ 119.31s] mdb 0x200004DC
+0x200004dc: 00 
+
+>
+[ 119.45s] >>> mdb 0x200004DD
+[ 119.45s] mdb 0x200004DD
+0x200004dd: 00 
+
+>
+[ 119.59s] >>> mdw 0x40010434
+[ 119.59s] mdw 0x40010434
+0x40010434: 00000000 
+
+>
+[ 119.73s] >>> mdw 0x200004F4
+[ 119.73s] mdw 0x200004F4
+0x200004f4: 000126ec 
+
+>
+[ 119.73s] ESTADO tras salir 2: {'pc': 134239728, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 0, 'debug_enabled': 0, 'sweep_active': 0, 'sweep_done': 0, 'sweep_level': 0, 'fans_active': 0, 'fans_fan': 0, 'fan_ccr1': 0, 'clock_ticks': 75500}
+[ 119.84s] >>> resume
+[ 119.84s] resume
+>
+[ 119.84s] CHECK repeat.stop: PASS ({'pc': 134239728, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 0, 'debug_enabled': 0, 'sweep_active': 0, 'sweep_done': 0, 'sweep_level': 0, 'fans_active': 0, 'fans_fan': 0, 'fan_ccr1': 0, 'clock_ticks': 75500})
+[ 119.96s] >>> halt
+[ 119.96s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x0100000f pc: 0x080045b4 msp: 0x2001fdb0
+>
+[ 120.11s] >>> mww 0x200005E0 200
+[ 120.11s] mww 0x200005E0 200
+>
+[ 120.22s] >>> resume
+[ 120.22s] resume
+>
+[ 120.54s] >>> halt
+[ 120.54s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x2100000f pc: 0x08004280 msp: 0x2001fdc8
+>
+[ 120.68s] >>> mdb 0x20000687
+[ 120.68s] mdb 0x20000687
+0x20000687: 01 
+
+>
+[ 120.68s]     rueda 1/9: valueConfig[1]=1
+[ 120.79s] >>> resume
+[ 120.79s] resume
+>
+[ 120.91s] >>> halt
+[ 120.91s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x08002348 msp: 0x2001ff38
+>
+[ 121.05s] >>> mww 0x200005E0 200
+[ 121.05s] mww 0x200005E0 200
+>
+[ 121.16s] >>> resume
+[ 121.16s] resume
+>
+[ 121.48s] >>> halt
+[ 121.48s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x0800e410 msp: 0x2001fee8
+>
+[ 121.62s] >>> mdb 0x20000687
+[ 121.62s] mdb 0x20000687
+0x20000687: 02 
+
+>
+[ 121.62s]     rueda 2/9: valueConfig[1]=2
+[ 121.73s] >>> resume
+[ 121.73s] resume
+>
+[ 121.85s] >>> halt
+[ 121.85s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x21000048 pc: 0x08005b6a msp: 0x2001ff58
+>
+[ 121.99s] >>> mww 0x200005E0 200
+[ 121.99s] mww 0x200005E0 200
+>
+[ 122.10s] >>> resume
+[ 122.10s] resume
+>
+[ 122.42s] >>> halt
+[ 122.42s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x08002318 msp: 0x2001ff68
+>
+[ 122.56s] >>> mdb 0x20000687
+[ 122.56s] mdb 0x20000687
+0x20000687: 03 
+
+>
+[ 122.56s]     rueda 3/9: valueConfig[1]=3
+[ 122.67s] >>> resume
+[ 122.67s] resume
+>
+[ 122.79s] >>> halt
+[ 122.79s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(58)
+xPSR: 0x0100004a pc: 0x0800d7d6 msp: 0x2001ff44
+>
+[ 122.93s] >>> mww 0x200005E0 200
+[ 122.93s] mww 0x200005E0 200
+>
+[ 123.04s] >>> resume
+[ 123.04s] resume
+>
+[ 123.36s] >>> halt
+[ 123.36s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x0800e410 msp: 0x2001ff30
+>
+[ 123.50s] >>> mdb 0x20000687
+[ 123.50s] mdb 0x20000687
+0x20000687: 04 
+
+>
+[ 123.50s]     rueda 4/9: valueConfig[1]=4
+[ 123.61s] >>> resume
+[ 123.61s] resume
+>
+[ 123.73s] >>> halt
+[ 123.73s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(58)
+xPSR: 0x0100004a pc: 0x0800d7d6 msp: 0x2001ff64
+>
+[ 123.87s] >>> mww 0x200005E0 200
+[ 123.87s] mww 0x200005E0 200
+>
+[ 123.98s] >>> resume
+[ 123.98s] resume
+>
+[ 124.30s] >>> halt
+[ 124.30s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(58)
+xPSR: 0x0100004a pc: 0x0800d7d0 msp: 0x2001ff54
+>
+[ 124.44s] >>> mdb 0x20000687
+[ 124.44s] mdb 0x20000687
+0x20000687: 05 
+
+>
+[ 124.44s]     rueda 5/9: valueConfig[1]=5
+[ 124.55s] >>> resume
+[ 124.55s] resume
+>
+[ 124.67s] >>> halt
+[ 124.67s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x08005644 msp: 0x2001ff48
+>
+[ 124.81s] >>> mww 0x200005E0 200
+[ 124.81s] mww 0x200005E0 200
+>
+[ 124.92s] >>> resume
+[ 124.92s] resume
+>
+[ 125.24s] >>> halt
+[ 125.24s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x0800e412 msp: 0x2001ff10
+>
+[ 125.38s] >>> mdb 0x20000687
+[ 125.38s] mdb 0x20000687
+0x20000687: 06 
+
+>
+[ 125.38s]     rueda 6/9: valueConfig[1]=6
+[ 125.49s] >>> resume
+[ 125.49s] resume
+>
+[ 125.61s] >>> halt
+[ 125.61s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x81000048 pc: 0x0800e414 msp: 0x2001ff30
+>
+[ 125.75s] >>> mww 0x200005E0 200
+[ 125.75s] mww 0x200005E0 200
+>
+[ 125.86s] >>> resume
+[ 125.86s] resume
+>
+[ 126.18s] >>> halt
+[ 126.18s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x6100000f pc: 0x0800571e msp: 0x2001fe98
+>
+[ 126.32s] >>> mdb 0x20000687
+[ 126.32s] mdb 0x20000687
+0x20000687: 07 
+
+>
+[ 126.32s]     rueda 7/9: valueConfig[1]=7
+[ 126.44s] >>> resume
+[ 126.44s] resume
+>
+[ 126.56s] >>> halt
+[ 126.56s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x08005b64 msp: 0x2001ff68
+>
+[ 126.70s] >>> mww 0x200005E0 200
+[ 126.70s] mww 0x200005E0 200
+>
+[ 126.81s] >>> resume
+[ 126.81s] resume
+>
+[ 127.13s] >>> halt
+[ 127.13s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Thread 
+xPSR: 0x21000000 pc: 0x08001d76 msp: 0x2001ff98
+>
+[ 127.27s] >>> mdb 0x20000687
+[ 127.27s] mdb 0x20000687
+0x20000687: 08 
+
+>
+[ 127.27s]     rueda 8/9: valueConfig[1]=8
+[ 127.38s] >>> resume
+[ 127.38s] resume
+>
+[ 127.50s] >>> halt
+[ 127.50s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x08002348 msp: 0x2001ff30
+>
+[ 127.64s] >>> mww 0x200005E0 200
+[ 127.64s] mww 0x200005E0 200
+>
+[ 127.75s] >>> resume
+[ 127.75s] resume
+>
+[ 128.07s] >>> halt
+[ 128.07s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x4100000f pc: 0x080045aa msp: 0x2001fd98
+>
+[ 128.21s] >>> mdb 0x20000687
+[ 128.21s] mdb 0x20000687
+0x20000687: 09 
+
+>
+[ 128.21s]     rueda 9/9: valueConfig[1]=9
+[ 128.32s] >>> resume
+[ 128.32s] resume
+>
+[ 128.32s] --- SELECT hold=60 ms ---
+[ 128.46s] >>> halt
+[ 128.46s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x0800231a msp: 0x2001ff58
+>
+[ 128.60s] >>> mdw 0x40020000
+[ 128.60s] mdw 0x40020000
+0x40020000: 68aa0fff 
+
+>
+[ 128.74s] >>> mww 0x40020000 1755979775
+[ 128.74s] mww 0x40020000 1755979775
+>
+[ 128.88s] >>> mdw 0x40020014
+[ 128.88s] mdw 0x40020014
+0x40020014: 00008000 
+
+>
+[ 129.02s] >>> mww 0x40020014 32832
+[ 129.02s] mww 0x40020014 32832
+>
+[ 129.13s] >>> resume
+[ 129.13s] resume
+>
+[ 129.27s] >>> halt
+[ 129.27s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(58)
+xPSR: 0x0100004a pc: 0x0800d7c4 msp: 0x2001ff1c
+>
+[ 129.41s] >>> mdw 0x200004F4
+[ 129.41s] mdw 0x200004F4
+0x200004f4: 000136a4 
+
+>
+[ 129.55s] >>> mdw 0x20000450
+[ 129.55s] mdw 0x20000450
+0x20000450: 00013619 
+
+>
+[ 129.69s] >>> mdw 0x20000450
+[ 129.69s] mdw 0x20000450
+0x20000450: 00013619 
+
+>
+[ 129.69s]     high_ticks=139 ms flag=0x00013619
+[ 129.83s] >>> mww 0x20000450 0
+[ 129.83s] mww 0x20000450 0
+>
+[ 129.97s] >>> mdw 0x40020000
+[ 129.97s] mdw 0x40020000
+0x40020000: 68aa1fff 
+
+>
+[ 130.11s] >>> mww 0x40020000 1755975679
+[ 130.11s] mww 0x40020000 1755975679
+>
+[ 130.25s] >>> mdw 0x40020014
+[ 130.25s] mdw 0x40020014
+0x40020014: 00008040 
+
+>
+[ 130.39s] >>> mww 0x40020014 32768
+[ 130.39s] mww 0x40020014 32768
+>
+[ 130.50s] >>> resume
+[ 130.50s] resume
+>
+[ 133.76s] >>> halt
+[ 133.76s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x8100000f pc: 0x08004080 msp: 0x2001fb18
+>
+[ 133.92s] >>> reg pc
+[ 133.92s] reg pc
+pc (/32): 0x08004080
+
+>
+[ 134.06s] >>> mdb 0x20000684
+[ 134.06s] mdb 0x20000684
+0x20000684: 01 
+
+>
+[ 134.20s] >>> mdb 0x20000685
+[ 134.20s] mdb 0x20000685
+0x20000685: 01 
+
+>
+[ 134.34s] >>> mdb 0x20000687
+[ 134.34s] mdb 0x20000687
+0x20000687: 09 
+
+>
+[ 134.48s] >>> mdb 0x200004D4
+[ 134.48s] mdb 0x200004D4
+0x200004d4: 01 
+
+>
+[ 134.62s] >>> mdb 0x200004E4
+[ 134.62s] mdb 0x200004E4
+0x200004e4: 00 
+
+>
+[ 134.76s] >>> mdb 0x200004E5
+[ 134.76s] mdb 0x200004E5
+0x200004e5: 00 
+
+>
+[ 134.90s] >>> mdb 0x200004E6
+[ 134.90s] mdb 0x200004E6
+0x200004e6: 00 
+
+>
+[ 135.05s] >>> mdb 0x200004DC
+[ 135.05s] mdb 0x200004DC
+0x200004dc: 01 
+
+>
+[ 135.19s] >>> mdb 0x200004DD
+[ 135.19s] mdb 0x200004DD
+0x200004dd: 14 
+
+>
+[ 135.33s] >>> mdw 0x40010434
+[ 135.33s] mdw 0x40010434
+0x40010434: 000000d1 
+
+>
+[ 135.47s] >>> mdw 0x200004F4
+[ 135.47s] mdw 0x200004F4
+0x200004f4: 00014342 
+
+>
+[ 135.47s] ESTADO demo 9 con fan: {'pc': 134234240, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 9, 'debug_enabled': 1, 'sweep_active': 0, 'sweep_done': 0, 'sweep_level': 0, 'fans_active': 1, 'fans_fan': 20, 'fan_ccr1': 209, 'clock_ticks': 82754}
+[ 135.58s] >>> resume
+[ 135.58s] resume
+>
+[ 135.58s] CHECK demo9.on: PASS ({'pc': 134234240, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 9, 'debug_enabled': 1, 'sweep_active': 0, 'sweep_done': 0, 'sweep_level': 0, 'fans_active': 1, 'fans_fan': 20, 'fan_ccr1': 209, 'clock_ticks': 82754})
+[ 135.58s] --- SELECT hold=60 ms ---
+[ 135.72s] >>> halt
+[ 135.72s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x21000048 pc: 0x0800234a msp: 0x2001fd40
+>
+[ 135.86s] >>> mdw 0x40020000
+[ 135.86s] mdw 0x40020000
+0x40020000: 68aa0fff 
+
+>
+[ 136.00s] >>> mww 0x40020000 1755979775
+[ 136.00s] mww 0x40020000 1755979775
+>
+[ 136.14s] >>> mdw 0x40020014
+[ 136.14s] mdw 0x40020014
+0x40020014: 00008000 
+
+>
+[ 136.28s] >>> mww 0x40020014 32832
+[ 136.28s] mww 0x40020014 32832
+>
+[ 136.39s] >>> resume
+[ 136.39s] resume
+>
+[ 136.53s] >>> halt
+[ 136.53s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler External Interrupt(56)
+xPSR: 0x01000048 pc: 0x0800e41c msp: 0x2001fee8
+>
+[ 136.67s] >>> mdw 0x200004F4
+[ 136.67s] mdw 0x200004F4
+0x200004f4: 0001443b 
+
+>
+[ 136.81s] >>> mdw 0x20000450
+[ 136.81s] mdw 0x20000450
+0x20000450: 000143b0 
+
+>
+[ 136.95s] >>> mdw 0x20000450
+[ 136.95s] mdw 0x20000450
+0x20000450: 000143b0 
+
+>
+[ 136.95s]     high_ticks=139 ms flag=0x000143B0
+[ 137.09s] >>> mww 0x20000450 0
+[ 137.09s] mww 0x20000450 0
+>
+[ 137.23s] >>> mdw 0x40020000
+[ 137.23s] mdw 0x40020000
+0x40020000: 68aa1fff 
+
+>
+[ 137.37s] >>> mww 0x40020000 1755975679
+[ 137.37s] mww 0x40020000 1755975679
+>
+[ 137.51s] >>> mdw 0x40020014
+[ 137.51s] mdw 0x40020014
+0x40020014: 00008040 
+
+>
+[ 137.65s] >>> mww 0x40020014 32768
+[ 137.65s] mww 0x40020014 32768
+>
+[ 137.76s] >>> resume
+[ 137.76s] resume
+>
+[ 138.82s] >>> halt
+[ 138.82s] halt
+[stm32f4x.cpu] halted due to debug-request, current mode: Handler SysTick
+xPSR: 0x0100000f pc: 0x08004286 msp: 0x2001fdd8
+>
+[ 138.98s] >>> reg pc
+[ 138.98s] reg pc
+pc (/32): 0x08004286
+
+>
+[ 139.12s] >>> mdb 0x20000684
+[ 139.12s] mdb 0x20000684
+0x20000684: 01 
+
+>
+[ 139.26s] >>> mdb 0x20000685
+[ 139.26s] mdb 0x20000685
+0x20000685: 01 
+
+>
+[ 139.40s] >>> mdb 0x20000687
+[ 139.40s] mdb 0x20000687
+0x20000687: 00 
+
+>
+[ 139.54s] >>> mdb 0x200004D4
+[ 139.54s] mdb 0x200004D4
+0x200004d4: 00 
+
+>
+[ 139.68s] >>> mdb 0x200004E4
+[ 139.68s] mdb 0x200004E4
+0x200004e4: 00 
+
+>
+[ 139.82s] >>> mdb 0x200004E5
+[ 139.82s] mdb 0x200004E5
+0x200004e5: 00 
+
+>
+[ 139.96s] >>> mdb 0x200004E6
+[ 139.96s] mdb 0x200004E6
+0x200004e6: 00 
+
+>
+[ 140.10s] >>> mdb 0x200004DC
+[ 140.10s] mdb 0x200004DC
+0x200004dc: 00 
+
+>
+[ 140.24s] >>> mdb 0x200004DD
+[ 140.24s] mdb 0x200004DD
+0x200004dd: 00 
+
+>
+[ 140.38s] >>> mdw 0x40010434
+[ 140.38s] mdw 0x40010434
+0x40010434: 00000000 
+
+>
+[ 140.52s] >>> mdw 0x200004F4
+[ 140.52s] mdw 0x200004F4
+0x200004f4: 00014841 
+
+>
+[ 140.52s] ESTADO demo 9 parada: {'pc': 134234758, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 0, 'debug_enabled': 0, 'sweep_active': 0, 'sweep_done': 0, 'sweep_level': 0, 'fans_active': 0, 'fans_fan': 0, 'fan_ccr1': 0, 'clock_ticks': 84033}
+[ 140.63s] >>> resume
+[ 140.63s] resume
+>
+[ 140.63s] CHECK demo9.fan0: PASS ({'pc': 134234758, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 0, 'debug_enabled': 0, 'sweep_active': 0, 'sweep_done': 0, 'sweep_level': 0, 'fans_active': 0, 'fans_fan': 0, 'fan_ccr1': 0, 'clock_ticks': 84033})
+[ 140.83s] >>> exit
+[ 140.83s] exit
+
+[ 140.83s] 
+[ 140.83s] RESULT: PASS (8/8)

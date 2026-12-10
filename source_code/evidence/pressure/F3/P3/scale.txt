@@ -1,0 +1,11 @@
+# P3-scale — calibración del área efectiva de la falda
+date=2026-12-10T20:37:33+00:00
+method=pull
+m_succ_g=349.00
+g_presion_g=357.605254
+a_nom_cm2=38.25
+a_eff_cm2=37.3296
+ratio=0.975936
+result=PASS
+note=fuerza de despegue/pico con dinamómetro; no incluye el peso del robot; ventilador ≤20 %
+command=tools/bench/P3.sh --scale --m-succ 349 --method pull --csv evidence/pressure/F3/P3/suction_curve.csv --a-nom 38.25 --write

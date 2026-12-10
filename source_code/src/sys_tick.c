@@ -1,5 +1,6 @@
 #include "sys_tick.h"
 
+#include "bmp280.h"
 #include "robotracer.h"
 
 static volatile uint8_t sys_tick_slot = 0;
@@ -42,6 +43,7 @@ void sys_tick_handler(void) {
       break;
     case SYS_TICK_SLOT_BATTERY:
       update_battery_voltage();
+      bmp280_update();
       break;
     case SYS_TICK_SLOT_FLUSH_A:
     case SYS_TICK_SLOT_FLUSH_B:

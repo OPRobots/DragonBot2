@@ -1,0 +1,309 @@
+SRAM Usage: 0/524272 Bytes (0.00%)
+BMP INIT id=0x58 chip=BMP280
+BMP CAL t1=28301 t2=26327 t3=50 p1=37460 p2=-10548 p3=3024 p4=7674 p5=-240 p6=-7 p7=15500 p8=-14600 p9=6000
+BMP CFG mode=normal osrs_t=2 osrs_p=16 iir=4 read_hz=20 divider=50 area_cm2=38.25
+Offset Z for full-scale 8 dps: 9.7900
+Offset Z for full-scale 12 dps: 4.9750
+Offset Z for full-scale 1 dps: 3.5900
+Sensor  1: 2923 <> 3600 <> 3939
+Sensor  2: 2243 <> 3353 <> 3908
+Sensor  3: 2227 <> 3345 <> 3904
+Sensor  4: 2202 <> 3334 <> 3901
+Sensor  5: 2240 <> 3348 <> 3902
+Sensor  6: 2051 <> 3281 <> 3897
+Sensor  7: 2112 <> 3306 <> 3904
+Sensor  8: 1953 <> 3249 <> 3898
+Sensor  9: 2042 <> 3285 <> 3907
+Sensor 10: 1977 <> 3259 <> 3901
+Sensor 11: 2124 <> 3315 <> 3911
+Sensor 12: 1895 <> 3243 <> 3917
+Sensor 13: 1715 <> 3175 <> 3905
+Sensor 14: 2168 <> 3333 <> 3916
+Sensor 15: 2184 <> 3333 <> 3908
+Sensor 16: 2295 <> 3380 <> 3923
+Sensor 17: 2161 <> 3329 <> 3914
+Sensor 18: 2260 <> 3368 <> 3922
+Sensor 19: 1982 <> 3262 <> 3902
+Sensor 20: 2043 <> 3279 <> 3898
+Sensor 21: 2063 <> 3279 <> 3888
+Sensor 22: 2118 <> 3293 <> 3881
+Sensor 23: 2128 <> 3292 <> 3875
+Sensor 24: 2165 <> 3315 <> 3890
+Mark  1: 2660 <> 3544 <> 3986
+Mark  2: 2234 <> 3389 <> 3967
+Mark  3: 2386 <> 3468 <> 4009
+Mark  4: 1201 <> 3035 <> 3953
+Wheel calibration: um/tick=69.490 sep=125.640 mm
+UID: 00480049 304E5005 2030384B
+DragonBot2 A inited...
+Battery voltage: 7.81 V
+Sensor  1: 2923 <> 3600 <> 3939
+Sensor  2: 2243 <> 3353 <> 3908
+Sensor  3: 2227 <> 3345 <> 3904
+Sensor  4: 2202 <> 3334 <> 3901
+Sensor  5: 2240 <> 3348 <> 3902
+Sensor  6: 2051 <> 3281 <> 3897
+Sensor  7: 2112 <> 3306 <> 3904
+Sensor  8: 1953 <> 3249 <> 3898
+Sensor  9: 2042 <> 3285 <> 3907
+Sensor 10: 1977 <> 3259 <> 3901
+Sensor 11: 2124 <> 3315 <> 3911
+Sensor 12: 1895 <> 3243 <> 3917
+Sensor 13: 1715 <> 3175 <> 3905
+Sensor 14: 2168 <> 3333 <> 3916
+Sensor 15: 2184 <> 3333 <> 3908
+Sensor 16: 2295 <> 3380 <> 3923
+Sensor 17: 2161 <> 3329 <> 3914
+Sensor 18: 2260 <> 3368 <> 3922
+Sensor 19: 1982 <> 3262 <> 3902
+Sensor 20: 2043 <> 3279 <> 3898
+Sensor 21: 2063 <> 3279 <> 3888
+Sensor 22: 2118 <> 3293 <> 3881
+Sensor 23: 2128 <> 3292 <> 3875
+Sensor 24: 2165 <> 3315 <> 3890
+Mark  1: 2660 <> 3544 <> 3986
+Mark  2: 2234 <> 3389 <> 3967
+Mark  3: 2386 <> 3468 <> 4009
+Mark  4: 1201 <> 3035 <> 3953
+BMP DEMO t=17200 fan=0
+BMP t=17251 id=0x58 adc_t=567608 adc_p=324251 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=17302 id=0x58 adc_t=567608 adc_p=324252 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=17353 id=0x58 adc_t=567600 adc_p=324250 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=17404 id=0x58 adc_t=567600 adc_p=324246 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=17455 id=0x58 adc_t=567600 adc_p=324245 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=17506 id=0x58 adc_t=567600 adc_p=324244 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=17557 id=0x58 adc_t=567600 adc_p=324243 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=17608 id=0x58 adc_t=567608 adc_p=324239 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=17659 id=0x58 adc_t=567608 adc_p=324237 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=17710 id=0x58 adc_t=567600 adc_p=324239 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=17761 id=0x58 adc_t=567600 adc_p=324241 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=17812 id=0x58 adc_t=567600 adc_p=324241 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=17863 id=0x58 adc_t=567608 adc_p=324240 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=17914 id=0x58 adc_t=567608 adc_p=324240 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=17965 id=0x58 adc_t=567600 adc_p=324243 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18016 id=0x58 adc_t=567592 adc_p=324240 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18067 id=0x58 adc_t=567592 adc_p=324245 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18118 id=0x58 adc_t=567592 adc_p=324248 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18169 id=0x58 adc_t=567592 adc_p=324247 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18220 id=0x58 adc_t=567552 adc_p=324246 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18271 id=0x58 adc_t=567544 adc_p=324244 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18322 id=0x58 adc_t=567544 adc_p=324245 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18373 id=0x58 adc_t=567544 adc_p=324245 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18424 id=0x58 adc_t=567544 adc_p=324241 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18475 id=0x58 adc_t=567544 adc_p=324239 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18526 id=0x58 adc_t=567544 adc_p=324237 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18577 id=0x58 adc_t=567544 adc_p=324241 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18628 id=0x58 adc_t=567544 adc_p=324245 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18679 id=0x58 adc_t=567544 adc_p=324250 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18730 id=0x58 adc_t=567544 adc_p=324247 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18781 id=0x58 adc_t=567536 adc_p=324248 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18832 id=0x58 adc_t=567536 adc_p=324248 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18883 id=0x58 adc_t=567528 adc_p=324244 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18934 id=0x58 adc_t=567528 adc_p=324242 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=18985 id=0x58 adc_t=567528 adc_p=324244 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=19036 id=0x58 adc_t=567528 adc_p=324239 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=19087 id=0x58 adc_t=567536 adc_p=324239 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=19138 id=0x58 adc_t=567536 adc_p=324239 fan=0 spi_us=14.8 upd_us=15.2
+BMP t=19189 id=0x58 adc_t=567536 adc_p=324236 fan=0 spi_us=14.8 upd_us=15.2
+BMP DEMO t=19201 fan=20
+BMP t=19240 id=0x58 adc_t=567536 adc_p=324240 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=19291 id=0x58 adc_t=567536 adc_p=324245 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=19342 id=0x58 adc_t=567536 adc_p=324353 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=19393 id=0x58 adc_t=567536 adc_p=324468 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=19444 id=0x58 adc_t=567536 adc_p=324611 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=19495 id=0x58 adc_t=567528 adc_p=324951 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=19546 id=0x58 adc_t=567512 adc_p=325132 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=19597 id=0x58 adc_t=567496 adc_p=325313 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=19648 id=0x58 adc_t=567488 adc_p=325496 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=19699 id=0x58 adc_t=567464 adc_p=325841 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=19750 id=0x58 adc_t=567464 adc_p=325999 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=19801 id=0x58 adc_t=567456 adc_p=326148 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=19852 id=0x58 adc_t=567432 adc_p=326421 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=19903 id=0x58 adc_t=567424 adc_p=326536 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=19954 id=0x58 adc_t=567416 adc_p=326641 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20005 id=0x58 adc_t=567400 adc_p=326825 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20056 id=0x58 adc_t=567384 adc_p=326913 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20107 id=0x58 adc_t=567368 adc_p=326990 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20158 id=0x58 adc_t=567336 adc_p=327114 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20209 id=0x58 adc_t=567320 adc_p=327172 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20260 id=0x58 adc_t=567296 adc_p=327228 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20311 id=0x58 adc_t=567264 adc_p=327316 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20362 id=0x58 adc_t=567248 adc_p=327356 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20413 id=0x58 adc_t=567232 adc_p=327389 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20464 id=0x58 adc_t=567216 adc_p=327417 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20515 id=0x58 adc_t=567168 adc_p=327473 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20566 id=0x58 adc_t=567144 adc_p=327495 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20617 id=0x58 adc_t=567128 adc_p=327512 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20668 id=0x58 adc_t=567080 adc_p=327543 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20719 id=0x58 adc_t=567064 adc_p=327562 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20770 id=0x58 adc_t=567032 adc_p=327572 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20821 id=0x58 adc_t=566984 adc_p=327595 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20872 id=0x58 adc_t=566960 adc_p=327605 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20923 id=0x58 adc_t=566936 adc_p=327607 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=20974 id=0x58 adc_t=566880 adc_p=327616 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21025 id=0x58 adc_t=566856 adc_p=327617 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21076 id=0x58 adc_t=566824 adc_p=327621 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21127 id=0x58 adc_t=566744 adc_p=327636 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21178 id=0x58 adc_t=566712 adc_p=327636 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21229 id=0x58 adc_t=566688 adc_p=327632 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21280 id=0x58 adc_t=566632 adc_p=327635 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21331 id=0x58 adc_t=566600 adc_p=327639 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21382 id=0x58 adc_t=566576 adc_p=327644 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21433 id=0x58 adc_t=566520 adc_p=327646 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21484 id=0x58 adc_t=566496 adc_p=327648 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21535 id=0x58 adc_t=566472 adc_p=327642 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21586 id=0x58 adc_t=566424 adc_p=327647 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21637 id=0x58 adc_t=566400 adc_p=327647 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21688 id=0x58 adc_t=566376 adc_p=327647 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21739 id=0x58 adc_t=566320 adc_p=327645 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21790 id=0x58 adc_t=566296 adc_p=327647 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21841 id=0x58 adc_t=566264 adc_p=327647 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21892 id=0x58 adc_t=566240 adc_p=327649 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21943 id=0x58 adc_t=566184 adc_p=327643 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=21994 id=0x58 adc_t=566160 adc_p=327648 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22045 id=0x58 adc_t=566136 adc_p=327647 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22096 id=0x58 adc_t=566096 adc_p=327645 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22147 id=0x58 adc_t=566072 adc_p=327643 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22198 id=0x58 adc_t=566048 adc_p=327640 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22249 id=0x58 adc_t=566008 adc_p=327635 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22300 id=0x58 adc_t=565984 adc_p=327626 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22351 id=0x58 adc_t=565968 adc_p=327628 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22402 id=0x58 adc_t=565928 adc_p=327629 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22453 id=0x58 adc_t=565904 adc_p=327630 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22504 id=0x58 adc_t=565888 adc_p=327633 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22555 id=0x58 adc_t=565840 adc_p=327630 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22606 id=0x58 adc_t=565824 adc_p=327628 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22657 id=0x58 adc_t=565800 adc_p=327627 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22708 id=0x58 adc_t=565784 adc_p=327624 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22759 id=0x58 adc_t=565736 adc_p=327620 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22810 id=0x58 adc_t=565712 adc_p=327621 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22861 id=0x58 adc_t=565696 adc_p=327628 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22912 id=0x58 adc_t=565656 adc_p=327620 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=22963 id=0x58 adc_t=565640 adc_p=327617 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23014 id=0x58 adc_t=565616 adc_p=327617 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23065 id=0x58 adc_t=565576 adc_p=327617 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23116 id=0x58 adc_t=565552 adc_p=327616 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23167 id=0x58 adc_t=565528 adc_p=327613 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23218 id=0x58 adc_t=565488 adc_p=327614 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23269 id=0x58 adc_t=565472 adc_p=327613 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23320 id=0x58 adc_t=565456 adc_p=327609 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23371 id=0x58 adc_t=565416 adc_p=327606 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23422 id=0x58 adc_t=565392 adc_p=327608 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23473 id=0x58 adc_t=565376 adc_p=327607 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23524 id=0x58 adc_t=565352 adc_p=327601 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23575 id=0x58 adc_t=565312 adc_p=327602 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23626 id=0x58 adc_t=565288 adc_p=327604 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23677 id=0x58 adc_t=565224 adc_p=327601 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23728 id=0x58 adc_t=565208 adc_p=327602 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23779 id=0x58 adc_t=565192 adc_p=327603 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23830 id=0x58 adc_t=565160 adc_p=327598 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23881 id=0x58 adc_t=565144 adc_p=327594 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23932 id=0x58 adc_t=565120 adc_p=327595 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=23983 id=0x58 adc_t=565088 adc_p=327587 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24034 id=0x58 adc_t=565072 adc_p=327586 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24085 id=0x58 adc_t=565048 adc_p=327582 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24136 id=0x58 adc_t=565032 adc_p=327582 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24187 id=0x58 adc_t=564992 adc_p=327585 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24238 id=0x58 adc_t=564976 adc_p=327584 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24289 id=0x58 adc_t=564960 adc_p=327578 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24340 id=0x58 adc_t=564928 adc_p=327581 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24391 id=0x58 adc_t=564912 adc_p=327573 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24442 id=0x58 adc_t=564896 adc_p=327571 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24493 id=0x58 adc_t=564856 adc_p=327576 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24544 id=0x58 adc_t=564848 adc_p=327580 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24595 id=0x58 adc_t=564824 adc_p=327576 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24646 id=0x58 adc_t=564792 adc_p=327571 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24697 id=0x58 adc_t=564776 adc_p=327568 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24748 id=0x58 adc_t=564760 adc_p=327568 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24799 id=0x58 adc_t=564712 adc_p=327569 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24850 id=0x58 adc_t=564696 adc_p=327570 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24901 id=0x58 adc_t=564680 adc_p=327572 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=24952 id=0x58 adc_t=564656 adc_p=327565 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25003 id=0x58 adc_t=564624 adc_p=327558 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25054 id=0x58 adc_t=564608 adc_p=327557 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25105 id=0x58 adc_t=564592 adc_p=327561 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25156 id=0x58 adc_t=564552 adc_p=327551 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25207 id=0x58 adc_t=564536 adc_p=327550 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25258 id=0x58 adc_t=564520 adc_p=327549 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25309 id=0x58 adc_t=564488 adc_p=327548 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25360 id=0x58 adc_t=564472 adc_p=327546 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25411 id=0x58 adc_t=564456 adc_p=327547 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25462 id=0x58 adc_t=564432 adc_p=327548 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25513 id=0x58 adc_t=564424 adc_p=327544 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25564 id=0x58 adc_t=564408 adc_p=327545 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25615 id=0x58 adc_t=564376 adc_p=327545 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25666 id=0x58 adc_t=564352 adc_p=327542 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25717 id=0x58 adc_t=564336 adc_p=327543 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25768 id=0x58 adc_t=564320 adc_p=327541 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25819 id=0x58 adc_t=564288 adc_p=327539 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25870 id=0x58 adc_t=564264 adc_p=327537 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25921 id=0x58 adc_t=564248 adc_p=327543 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=25972 id=0x58 adc_t=564208 adc_p=327536 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26023 id=0x58 adc_t=564192 adc_p=327533 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26074 id=0x58 adc_t=564176 adc_p=327535 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26125 id=0x58 adc_t=564144 adc_p=327531 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26176 id=0x58 adc_t=564128 adc_p=327527 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26227 id=0x58 adc_t=564072 adc_p=327516 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26278 id=0x58 adc_t=564048 adc_p=327519 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26329 id=0x58 adc_t=564032 adc_p=327516 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26380 id=0x58 adc_t=564000 adc_p=327510 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26431 id=0x58 adc_t=563984 adc_p=327510 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26482 id=0x58 adc_t=563968 adc_p=327505 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26533 id=0x58 adc_t=563944 adc_p=327505 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26584 id=0x58 adc_t=563912 adc_p=327504 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26635 id=0x58 adc_t=563896 adc_p=327505 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26686 id=0x58 adc_t=563880 adc_p=327503 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26737 id=0x58 adc_t=563840 adc_p=327500 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26788 id=0x58 adc_t=563824 adc_p=327500 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26839 id=0x58 adc_t=563808 adc_p=327496 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26890 id=0x58 adc_t=563776 adc_p=327491 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26941 id=0x58 adc_t=563760 adc_p=327482 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=26992 id=0x58 adc_t=563744 adc_p=327484 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27043 id=0x58 adc_t=563720 adc_p=327486 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27094 id=0x58 adc_t=563712 adc_p=327491 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27145 id=0x58 adc_t=563696 adc_p=327493 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27196 id=0x58 adc_t=563664 adc_p=327490 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27247 id=0x58 adc_t=563656 adc_p=327486 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27298 id=0x58 adc_t=563640 adc_p=327485 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27349 id=0x58 adc_t=563624 adc_p=327483 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27400 id=0x58 adc_t=563600 adc_p=327474 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27451 id=0x58 adc_t=563584 adc_p=327477 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27502 id=0x58 adc_t=563568 adc_p=327479 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27553 id=0x58 adc_t=563544 adc_p=327475 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27604 id=0x58 adc_t=563528 adc_p=327469 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27655 id=0x58 adc_t=563520 adc_p=327467 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27706 id=0x58 adc_t=563488 adc_p=327468 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27757 id=0x58 adc_t=563472 adc_p=327467 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27808 id=0x58 adc_t=563456 adc_p=327468 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27859 id=0x58 adc_t=563440 adc_p=327471 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27910 id=0x58 adc_t=563424 adc_p=327474 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=27961 id=0x58 adc_t=563408 adc_p=327467 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28012 id=0x58 adc_t=563384 adc_p=327467 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28063 id=0x58 adc_t=563368 adc_p=327468 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28114 id=0x58 adc_t=563352 adc_p=327465 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28165 id=0x58 adc_t=563344 adc_p=327460 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28216 id=0x58 adc_t=563320 adc_p=327462 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28267 id=0x58 adc_t=563312 adc_p=327466 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28318 id=0x58 adc_t=563296 adc_p=327462 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28369 id=0x58 adc_t=563264 adc_p=327456 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28420 id=0x58 adc_t=563248 adc_p=327460 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28471 id=0x58 adc_t=563232 adc_p=327456 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28522 id=0x58 adc_t=563208 adc_p=327451 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28573 id=0x58 adc_t=563192 adc_p=327447 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28624 id=0x58 adc_t=563184 adc_p=327448 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28675 id=0x58 adc_t=563152 adc_p=327445 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28726 id=0x58 adc_t=563136 adc_p=327449 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28777 id=0x58 adc_t=563096 adc_p=327446 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28828 id=0x58 adc_t=563080 adc_p=327442 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28879 id=0x58 adc_t=563072 adc_p=327438 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28930 id=0x58 adc_t=563064 adc_p=327435 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=28981 id=0x58 adc_t=563040 adc_p=327433 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=29032 id=0x58 adc_t=563024 adc_p=327436 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=29083 id=0x58 adc_t=563008 adc_p=327428 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=29134 id=0x58 adc_t=562984 adc_p=327429 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=29185 id=0x58 adc_t=562968 adc_p=327431 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=29236 id=0x58 adc_t=562952 adc_p=327428 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=29287 id=0x58 adc_t=562408 adc_p=327413 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=29338 id=0x58 adc_t=562400 adc_p=327414 fan=20 spi_us=14.8 upd_us=15.2
+BMP t=29389 id=0x58 adc_t=562128 adc_p=327386 fan=20 spi_us=14.8 upd_us=15.2
+BMP OFF

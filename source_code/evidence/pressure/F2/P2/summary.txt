@@ -1,0 +1,113 @@
+test=P2
+result=PASS
+pass=A
+A.samples=239
+A.off_samples=39
+A.on_samples=161
+A.on_raw_samples=200
+A.step_t_ms=15200
+A.stable_start_t_ms=17209
+A.zero_events=1
+A.p_demo0=102204.30
+A.p_prev=102216.94
+A.drift_pa=-12.64
+A.drift_s=14.30
+A.drift_pa_s=-0.88
+A.drift_ref_ms=900
+A.mean_dp_off=0.94
+A.sigma_dp_off=0.83
+A.mean_dp_on=716.19
+A.mean_p_on=101488.11
+A.mean_p_off=102203.36
+A.mean_t_on=35.70
+A.max_p_pa_error=0.01
+A.max_t_c_error=0.00
+A.mean_p_hpa=1014.88
+A.mean_mmh2o=73.03
+A.mean_g=272.62
+A.mean_g_pre_d15=279.34
+A.mean_g_emitida=272.62
+A.expect_mmh2o=73.03
+A.expect_g=272.62
+A.rel_hpa=0.00
+A.rel_mmh2o=0.00
+A.rel_g=0.00
+A.max_spi_us=14.90
+A.max_upd_us=19.90
+A.malformed=0
+A.drift_ref=boot_baseline_900ms
+pass=B
+B.samples=239
+B.off_samples=39
+B.on_samples=161
+B.on_raw_samples=200
+B.step_t_ms=22038
+B.stable_start_t_ms=24047
+B.zero_events=2
+B.p_demo0=102148.62
+B.p_prev=102157.40
+B.drift_pa=-8.78
+B.drift_s=7.44
+B.drift_pa_s=-1.18
+B.drift_ref_ms=14599
+B.mean_dp_off=-1.54
+B.sigma_dp_off=0.82
+B.mean_dp_on=709.30
+B.mean_p_on=101439.32
+B.mean_p_off=102150.16
+B.mean_t_on=35.18
+B.max_p_pa_error=0.01
+B.max_t_c_error=0.00
+B.mean_p_hpa=1014.39
+B.mean_mmh2o=72.33
+B.mean_g=270.00
+B.mean_g_pre_d15=276.66
+B.mean_g_emitida=270.00
+B.expect_mmh2o=72.33
+B.expect_g=270.00
+B.rel_hpa=0.00
+B.rel_mmh2o=0.00
+B.rel_g=0.00
+B.max_spi_us=14.90
+B.max_upd_us=19.90
+B.malformed=0
+B.drift_ref=manual_zero
+p2_off_delta_max_pa=2
+p2_off_sigma_max_pa=1
+p2_on_delta_min_pa=5
+p2_pa_match_max_pa=0.5
+p2_units_rel_max=0.01
+spi_limit_us=25
+update_limit_us=60
+check.A.init=PASS (id=0x58)
+check.A.cal=PASS (12 coeficientes)
+check.A.cfg=PASS (mode=normal osrs_t=2 osrs_p=16 iir=4 read_hz=20 divider=50)
+check.A.bmp_off=PASS (BMP OFF presente)
+check.A.fan_levels=PASS (niveles=[0, 20])
+check.A.spi_budget=PASS (máx=14.9 µs (límite 25))
+check.A.update_budget=PASS (máx=19.9 µs (límite 60))
+check.A.windows=PASS (off=39 on_estable=161 de 200 (mínimo 20; rampa 2000 ms descartada))
+check.A.base=PASS (demo=sí manual=no base=[1] zero_base=[1] (A exige cero de demo, ningún manual y base=1 en el cero))
+check.A.p_ref=PASS (máx |p_fw − p_py|=0.009 Pa (límite 0.5))
+check.A.t_ref=PASS (máx |t_fw − t_py|=0.000 °C (límite 0.02))
+check.A.off_delta=PASS (|ΔP_off|=0.94 Pa (límite 2))
+check.A.off_sigma=PASS (σ_off=0.83 Pa (límite 1))
+check.A.on_delta=PASS (ΔP_on=716.19 Pa (mínimo 5))
+check.A.on_sigma=PASS (ΔP_on=716.19 > 5σ_off=4.16)
+check.A.units=PASS (rel hPa=0.000% mmH2O=0.000% g=0.000% (límite 1%))
+check.B.init=PASS (id=0x58)
+check.B.cal=PASS (12 coeficientes)
+check.B.cfg=PASS (mode=normal osrs_t=2 osrs_p=16 iir=4 read_hz=20 divider=50)
+check.B.bmp_off=PASS (BMP OFF presente)
+check.B.fan_levels=PASS (niveles=[0, 20])
+check.B.spi_budget=PASS (máx=14.9 µs (límite 25))
+check.B.update_budget=PASS (máx=19.9 µs (límite 60))
+check.B.windows=PASS (off=39 on_estable=161 de 200 (mínimo 20; rampa 2000 ms descartada))
+check.B.base=PASS (manual t=14599 p=102157.40 demo t=22038 p=102148.62 base=[1] zero_base=[1, 1])
+check.B.p_ref=PASS (máx |p_fw − p_py|=0.009 Pa (límite 0.5))
+check.B.t_ref=PASS (máx |t_fw − t_py|=0.000 °C (límite 0.02))
+check.B.off_delta=PASS (|ΔP_off|=1.54 Pa (límite 2))
+check.B.off_sigma=PASS (σ_off=0.82 Pa (límite 1))
+check.B.on_delta=PASS (ΔP_on=709.30 Pa (mínimo 5))
+check.B.on_sigma=PASS (ΔP_on=709.30 > 5σ_off=4.12)
+check.B.units=PASS (rel hPa=0.000% mmH2O=0.001% g=0.001% (límite 1%))

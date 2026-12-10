@@ -1,0 +1,53 @@
+P3 — F3: barrido de succión 0/5/10/15/20 % y curva
+
+Build: BMP280 normal mode, osrs_p=x16, osrs_t=x2, IIR coef.4, divisor 50.
+Modo debug 11 (`DEBUG_TYPE_PRESSURE_SWEEP`): 10 s por nivel (2 s de rampa
+descartados + 8 s estables), sin superar 20 %. Al final del primer tramo 0 %
+fija `P_demo0` y emite `BMP ZERO src=sweep`; cada nivel empieza con
+`BMP STEP fan=N`; al terminar `BMP STEP END`, `BMP OFF` y ventilador a 0.
+El modo queda inerte (no repite el barrido hasta salir y volver a entrar).
+
+Pasos físicos:
+  1. Compila y flashea el build de F3 (no lo hace este script):
+       ./tools/gate.sh -t upload
+  2. Robot sobre superficie plana y horizontal, falda montada, motores parados
+     y ventilador sin consigna de carrera.
+  3. Lanza tools/bench/P3.sh. Abre /dev/ttyACM0 @ 115200 8N1 e imprime READY.
+  4. Power cycle. Espera BMP INIT/CAL/CFG.
+  5. Boot: sensors_calibration(false) espera MODE (src/sensors.c:187). Pulsa
+     MODE >50 ms y <200 ms; si a los ~5 s vuelve a esperar MODE
+     (src/sensors.c:390), repite el toque corto.
+  6. CONFIG: mantén MODE >200 ms y suelta (src/menu_run.c:147-160;
+     src/menu.c:25-29).
+  7. DEBUG: un toque corto de MODE con valueConfig[1]=0 (src/menu_configs.c:98-112).
+  8. Valor 11: 11 pulsos de rueda izquierda ~10 mm; LEDs A–E encendidos (el
+     valor 10 usa el LED E fijo; el 11 enciende A–E como patrón distinto).
+  9. SELECT corto (>50 ms): arranca el barrido. No toques el robot durante ~55 s.
+     Secuencia esperada:
+       BMP STEP fan=0
+       ... muestras BMP t=... fan=0 ...
+       BMP ZERO src=sweep ... (al final del tramo 0 %)
+       BMP STEP fan=5 ... BMP STEP fan=10 ... BMP STEP fan=15 ... BMP STEP fan=20
+       BMP STEP END
+       BMP OFF
+ 10. SELECT corto para salir del modo 11 (el barrido ya terminó y el modo es
+     inerte). La captura se cierra en `BMP OFF`.
+ 11. El script analiza y llama a tools/plot_suction_curve.py; escribe
+     evidence/pressure/F3/P3/{capture.txt,summary.txt,MANIFEST.md,suction_curve.png,suction_curve.csv}.
+
+Criterio P3 (ROADMAP §5.9): niveles 0/5/10/15/20; monotonía
+ΔP_(i+1) ≥ ΔP_i − max(1 Pa, 2σ_i); ΔP(20) ≥ ΔP(5); |mean ΔP(0)| ≤2 Pa y σ≤1 Pa;
+coherencia mmH2O/g: 0 % absoluta ≤5 Pa y 5–20 % relativa ≤1 %; `BMP STEP
+END`/`BMP OFF`; SPI ≤25 µs/update ≤60 µs.
+P3-scale (báscula) queda pendiente y no se ejecuta aquí.
+
+Comando de captura:
+  python3 tools/bench/_pressure_bench.py --capture --port /dev/ttyACM0 --baud 115200 \
+    --timeout 180 --idle-timeout 60 --output evidence/pressure/F3/P3 --capture-name capture.txt
+
+Comando de análisis:
+  python3 tools/bench/_pressure_bench.py --analyze --test P3 \
+    --capture evidence/pressure/F3/P3/capture.txt --output evidence/pressure/F3/P3 --command "tools/bench/P3.sh"
+
+Comando de curva:
+  python3 tools/plot_suction_curve.py --capture evidence/pressure/F3/P3/capture.txt --output-dir evidence/pressure/F3/P3

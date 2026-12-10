@@ -1,0 +1,3 @@
+_pressure_bench self-test: PASS (115/115)
+plot_suction_curve self-test: PASS (9/9)
+scale self-test: PASS (15/15)

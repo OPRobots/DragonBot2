@@ -1,0 +1,311 @@
+SRAM Usage: 0/524272 Bytes (0.00%)
+BMP INIT id=0x58 chip=BMP280
+BMP CAL t1=28301 t2=26327 t3=50 p1=37460 p2=-10548 p3=3024 p4=7674 p5=-240 p6=-7 p7=15500 p8=-14600 p9=6000
+BMP CFG mode=normal osrs_t=2 osrs_p=16 iir=4 read_hz=20 divider=50 area_cm2=38.25
+Offset Z for full-scale 8 dps: 9.7900
+Offset Z for full-scale 12 dps: 4.9750
+Offset Z for full-scale 1 dps: 3.5900
+Sensor  1: 2923 <> 3600 <> 3939
+Sensor  2: 2243 <> 3353 <> 3908
+Sensor  3: 2227 <> 3345 <> 3904
+Sensor  4: 2202 <> 3334 <> 3901
+Sensor  5: 2240 <> 3348 <> 3902
+Sensor  6: 2051 <> 3281 <> 3897
+Sensor  7: 2112 <> 3306 <> 3904
+Sensor  8: 1953 <> 3249 <> 3898
+Sensor  9: 2042 <> 3285 <> 3907
+Sensor 10: 1977 <> 3259 <> 3901
+Sensor 11: 2124 <> 3315 <> 3911
+Sensor 12: 1895 <> 3243 <> 3917
+Sensor 13: 1715 <> 3175 <> 3905
+Sensor 14: 2168 <> 3333 <> 3916
+Sensor 15: 2184 <> 3333 <> 3908
+Sensor 16: 2295 <> 3380 <> 3923
+Sensor 17: 2161 <> 3329 <> 3914
+Sensor 18: 2260 <> 3368 <> 3922
+Sensor 19: 1982 <> 3262 <> 3902
+Sensor 20: 2043 <> 3279 <> 3898
+Sensor 21: 2063 <> 3279 <> 3888
+Sensor 22: 2118 <> 3293 <> 3881
+Sensor 23: 2128 <> 3292 <> 3875
+Sensor 24: 2165 <> 3315 <> 3890
+Mark  1: 2660 <> 3544 <> 3986
+Mark  2: 2234 <> 3389 <> 3967
+Mark  3: 2386 <> 3468 <> 4009
+Mark  4: 1201 <> 3035 <> 3953
+Wheel calibration: um/tick=69.490 sep=125.640 mm
+UID: 00480049 304E5005 2030384B
+DragonBot2 A inited...
+Battery voltage: 7.79 V
+Sensor  1: 2923 <> 3600 <> 3939
+Sensor  2: 2243 <> 3353 <> 3908
+Sensor  3: 2227 <> 3345 <> 3904
+Sensor  4: 2202 <> 3334 <> 3901
+Sensor  5: 2240 <> 3348 <> 3902
+Sensor  6: 2051 <> 3281 <> 3897
+Sensor  7: 2112 <> 3306 <> 3904
+Sensor  8: 1953 <> 3249 <> 3898
+Sensor  9: 2042 <> 3285 <> 3907
+Sensor 10: 1977 <> 3259 <> 3901
+Sensor 11: 2124 <> 3315 <> 3911
+Sensor 12: 1895 <> 3243 <> 3917
+Sensor 13: 1715 <> 3175 <> 3905
+Sensor 14: 2168 <> 3333 <> 3916
+Sensor 15: 2184 <> 3333 <> 3908
+Sensor 16: 2295 <> 3380 <> 3923
+Sensor 17: 2161 <> 3329 <> 3914
+Sensor 18: 2260 <> 3368 <> 3922
+Sensor 19: 1982 <> 3262 <> 3902
+Sensor 20: 2043 <> 3279 <> 3898
+Sensor 21: 2063 <> 3279 <> 3888
+Sensor 22: 2118 <> 3293 <> 3881
+Sensor 23: 2128 <> 3292 <> 3875
+Sensor 24: 2165 <> 3315 <> 3890
+Mark  1: 2660 <> 3544 <> 3986
+Mark  2: 2234 <> 3389 <> 3967
+Mark  3: 2386 <> 3468 <> 4009
+Mark  4: 1201 <> 3035 <> 3953
+BMP ZERO t=18798 p_pa=102066.09 base=1
+BMP OFF
+BMP DEMO t=24217 fan=0
+BMP t=24268 id=0x58 t_c=35.01 p_pa=102070.81 p_hpa=1020.708 dp_pa=-4.72 mmh2o=-0.481 g=-1.84 base=1 adc_t=564360 adc_p=323956 fan=0 spi_us=14.8 upd_us=19.8
+BMP t=24319 id=0x58 t_c=35.01 p_pa=102070.92 p_hpa=1020.709 dp_pa=-4.83 mmh2o=-0.492 g=-1.88 base=1 adc_t=564352 adc_p=323953 fan=0 spi_us=14.8 upd_us=19.8
+BMP t=24370 id=0x58 t_c=35.01 p_pa=102070.41 p_hpa=1020.704 dp_pa=-4.31 mmh2o=-0.440 g=-1.68 base=1 adc_t=564352 adc_p=323956 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=24421 id=0x58 t_c=35.01 p_pa=102070.23 p_hpa=1020.702 dp_pa=-4.14 mmh2o=-0.422 g=-1.62 base=1 adc_t=564352 adc_p=323957 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=24472 id=0x58 t_c=35.01 p_pa=102070.58 p_hpa=1020.706 dp_pa=-4.48 mmh2o=-0.457 g=-1.75 base=1 adc_t=564352 adc_p=323955 fan=0 spi_us=14.8 upd_us=19.8
+BMP t=24523 id=0x58 t_c=35.01 p_pa=102071.16 p_hpa=1020.712 dp_pa=-5.06 mmh2o=-0.516 g=-1.97 base=1 adc_t=564360 adc_p=323954 fan=0 spi_us=14.8 upd_us=19.8
+BMP t=24574 id=0x58 t_c=35.01 p_pa=102071.33 p_hpa=1020.713 dp_pa=-5.23 mmh2o=-0.534 g=-2.04 base=1 adc_t=564360 adc_p=323953 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=24625 id=0x58 t_c=35.01 p_pa=102070.92 p_hpa=1020.709 dp_pa=-4.83 mmh2o=-0.492 g=-1.88 base=1 adc_t=564352 adc_p=323953 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=24676 id=0x58 t_c=35.01 p_pa=102070.92 p_hpa=1020.709 dp_pa=-4.83 mmh2o=-0.492 g=-1.88 base=1 adc_t=564352 adc_p=323953 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=24727 id=0x58 t_c=35.01 p_pa=102070.64 p_hpa=1020.706 dp_pa=-4.55 mmh2o=-0.464 g=-1.77 base=1 adc_t=564360 adc_p=323957 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=24778 id=0x58 t_c=35.01 p_pa=102070.81 p_hpa=1020.708 dp_pa=-4.72 mmh2o=-0.481 g=-1.84 base=1 adc_t=564360 adc_p=323956 fan=0 spi_us=14.8 upd_us=19.8
+BMP t=24829 id=0x58 t_c=35.01 p_pa=102070.12 p_hpa=1020.701 dp_pa=-4.03 mmh2o=-0.411 g=-1.57 base=1 adc_t=564360 adc_p=323960 fan=0 spi_us=14.8 upd_us=19.7
+BMP t=24880 id=0x58 t_c=35.01 p_pa=102068.88 p_hpa=1020.689 dp_pa=-2.78 mmh2o=-0.284 g=-1.08 base=1 adc_t=564352 adc_p=323965 fan=0 spi_us=14.8 upd_us=19.8
+BMP t=24931 id=0x58 t_c=35.01 p_pa=102068.88 p_hpa=1020.689 dp_pa=-2.78 mmh2o=-0.284 g=-1.08 base=1 adc_t=564352 adc_p=323965 fan=0 spi_us=14.8 upd_us=19.8
+BMP t=24982 id=0x58 t_c=35.01 p_pa=102069.04 p_hpa=1020.690 dp_pa=-2.95 mmh2o=-0.300 g=-1.15 base=1 adc_t=564352 adc_p=323964 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=25033 id=0x58 t_c=35.01 p_pa=102069.55 p_hpa=1020.695 dp_pa=-3.45 mmh2o=-0.352 g=-1.35 base=1 adc_t=564352 adc_p=323961 fan=0 spi_us=14.8 upd_us=19.8
+BMP t=25084 id=0x58 t_c=35.01 p_pa=102069.55 p_hpa=1020.695 dp_pa=-3.45 mmh2o=-0.352 g=-1.35 base=1 adc_t=564352 adc_p=323961 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=25135 id=0x58 t_c=35.01 p_pa=102069.89 p_hpa=1020.699 dp_pa=-3.80 mmh2o=-0.387 g=-1.48 base=1 adc_t=564352 adc_p=323959 fan=0 spi_us=14.8 upd_us=19.8
+BMP t=25186 id=0x58 t_c=35.02 p_pa=102070.40 p_hpa=1020.704 dp_pa=-4.30 mmh2o=-0.439 g=-1.68 base=1 adc_t=564368 adc_p=323961 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=25237 id=0x58 t_c=35.02 p_pa=102070.05 p_hpa=1020.701 dp_pa=-3.96 mmh2o=-0.404 g=-1.54 base=1 adc_t=564368 adc_p=323963 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=25288 id=0x58 t_c=35.02 p_pa=102070.05 p_hpa=1020.701 dp_pa=-3.96 mmh2o=-0.404 g=-1.54 base=1 adc_t=564368 adc_p=323963 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=25339 id=0x58 t_c=35.02 p_pa=102070.05 p_hpa=1020.701 dp_pa=-3.96 mmh2o=-0.404 g=-1.54 base=1 adc_t=564368 adc_p=323963 fan=0 spi_us=14.8 upd_us=19.8
+BMP t=25390 id=0x58 t_c=35.02 p_pa=102070.05 p_hpa=1020.701 dp_pa=-3.96 mmh2o=-0.404 g=-1.54 base=1 adc_t=564368 adc_p=323963 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=25441 id=0x58 t_c=35.02 p_pa=102070.23 p_hpa=1020.702 dp_pa=-4.14 mmh2o=-0.422 g=-1.62 base=1 adc_t=564368 adc_p=323962 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=25492 id=0x58 t_c=35.02 p_pa=102070.05 p_hpa=1020.701 dp_pa=-3.96 mmh2o=-0.404 g=-1.54 base=1 adc_t=564368 adc_p=323963 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=25543 id=0x58 t_c=35.02 p_pa=102069.89 p_hpa=1020.699 dp_pa=-3.80 mmh2o=-0.387 g=-1.48 base=1 adc_t=564368 adc_p=323964 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=25594 id=0x58 t_c=35.02 p_pa=102070.91 p_hpa=1020.709 dp_pa=-4.81 mmh2o=-0.491 g=-1.88 base=1 adc_t=564368 adc_p=323958 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=25645 id=0x58 t_c=35.01 p_pa=102070.47 p_hpa=1020.705 dp_pa=-4.38 mmh2o=-0.446 g=-1.71 base=1 adc_t=564360 adc_p=323958 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=25696 id=0x58 t_c=35.02 p_pa=102070.23 p_hpa=1020.702 dp_pa=-4.14 mmh2o=-0.422 g=-1.62 base=1 adc_t=564368 adc_p=323962 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=25747 id=0x58 t_c=35.02 p_pa=102069.20 p_hpa=1020.692 dp_pa=-3.11 mmh2o=-0.317 g=-1.21 base=1 adc_t=564368 adc_p=323968 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=25798 id=0x58 t_c=35.01 p_pa=102068.59 p_hpa=1020.686 dp_pa=-2.50 mmh2o=-0.255 g=-0.98 base=1 adc_t=564360 adc_p=323969 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=25849 id=0x58 t_c=35.01 p_pa=102068.08 p_hpa=1020.681 dp_pa=-1.98 mmh2o=-0.202 g=-0.77 base=1 adc_t=564360 adc_p=323972 fan=0 spi_us=14.9 upd_us=19.7
+BMP t=25900 id=0x58 t_c=35.01 p_pa=102068.42 p_hpa=1020.684 dp_pa=-2.33 mmh2o=-0.237 g=-0.91 base=1 adc_t=564360 adc_p=323970 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=25951 id=0x58 t_c=35.01 p_pa=102068.42 p_hpa=1020.684 dp_pa=-2.33 mmh2o=-0.237 g=-0.91 base=1 adc_t=564360 adc_p=323970 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=26002 id=0x58 t_c=35.01 p_pa=102068.77 p_hpa=1020.688 dp_pa=-2.67 mmh2o=-0.272 g=-1.04 base=1 adc_t=564360 adc_p=323968 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=26053 id=0x58 t_c=35.02 p_pa=102069.38 p_hpa=1020.694 dp_pa=-3.28 mmh2o=-0.335 g=-1.28 base=1 adc_t=564368 adc_p=323967 fan=0 spi_us=14.8 upd_us=19.7
+BMP t=26104 id=0x58 t_c=35.02 p_pa=102070.56 p_hpa=1020.706 dp_pa=-4.47 mmh2o=-0.456 g=-1.74 base=1 adc_t=564368 adc_p=323960 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=26155 id=0x58 t_c=35.02 p_pa=102070.84 p_hpa=1020.708 dp_pa=-4.75 mmh2o=-0.484 g=-1.85 base=1 adc_t=564376 adc_p=323961 fan=0 spi_us=14.9 upd_us=19.8
+BMP t=26206 id=0x58 t_c=35.02 p_pa=102070.66 p_hpa=1020.707 dp_pa=-4.57 mmh2o=-0.466 g=-1.78 base=1 adc_t=564376 adc_p=323962 fan=0 spi_us=14.9 upd_us=19.8
+BMP DEMO t=26237 fan=20
+BMP t=26257 id=0x58 t_c=35.02 p_pa=102069.55 p_hpa=1020.695 dp_pa=-3.45 mmh2o=-0.352 g=-1.35 base=1 adc_t=564368 adc_p=323966 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=26308 id=0x58 t_c=35.02 p_pa=102069.20 p_hpa=1020.692 dp_pa=-3.11 mmh2o=-0.317 g=-1.21 base=1 adc_t=564368 adc_p=323968 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=26359 id=0x58 t_c=35.02 p_pa=102066.98 p_hpa=1020.670 dp_pa=-0.89 mmh2o=-0.091 g=-0.35 base=1 adc_t=564368 adc_p=323981 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=26410 id=0x58 t_c=35.02 p_pa=102045.46 p_hpa=1020.455 dp_pa=20.63 mmh2o=2.104 g=8.05 base=1 adc_t=564368 adc_p=324107 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=26461 id=0x58 t_c=35.02 p_pa=102025.14 p_hpa=1020.251 dp_pa=40.95 mmh2o=4.176 g=15.97 base=1 adc_t=564368 adc_p=324226 fan=20 spi_us=14.8 upd_us=19.7
+BMP t=26512 id=0x58 t_c=35.02 p_pa=101999.52 p_hpa=1019.995 dp_pa=66.58 mmh2o=6.789 g=25.97 base=1 adc_t=564368 adc_p=324376 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=26563 id=0x58 t_c=35.01 p_pa=101938.11 p_hpa=1019.381 dp_pa=127.98 mmh2o=13.051 g=49.92 base=1 adc_t=564360 adc_p=324733 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=26614 id=0x58 t_c=35.01 p_pa=101906.00 p_hpa=1019.060 dp_pa=160.09 mmh2o=16.325 g=62.44 base=1 adc_t=564360 adc_p=324921 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=26665 id=0x58 t_c=35.02 p_pa=101874.50 p_hpa=1018.745 dp_pa=191.59 mmh2o=19.537 g=74.73 base=1 adc_t=564368 adc_p=325108 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=26716 id=0x58 t_c=35.02 p_pa=101843.24 p_hpa=1018.432 dp_pa=222.85 mmh2o=22.725 g=86.92 base=1 adc_t=564368 adc_p=325291 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=26767 id=0x58 t_c=35.01 p_pa=101787.47 p_hpa=1017.875 dp_pa=278.62 mmh2o=28.412 g=108.68 base=1 adc_t=564360 adc_p=325615 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=26818 id=0x58 t_c=35.01 p_pa=101760.42 p_hpa=1017.604 dp_pa=305.67 mmh2o=31.170 g=119.22 base=1 adc_t=564352 adc_p=325771 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=26869 id=0x58 t_c=35.01 p_pa=101735.32 p_hpa=1017.353 dp_pa=330.77 mmh2o=33.730 g=129.02 base=1 adc_t=564352 adc_p=325918 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=26920 id=0x58 t_c=35.01 p_pa=101689.45 p_hpa=1016.895 dp_pa=376.64 mmh2o=38.407 g=146.91 base=1 adc_t=564344 adc_p=326184 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=26971 id=0x58 t_c=35.01 p_pa=101670.58 p_hpa=1016.706 dp_pa=395.52 mmh2o=40.331 g=154.27 base=1 adc_t=564336 adc_p=326292 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=27022 id=0x58 t_c=35.00 p_pa=101650.84 p_hpa=1016.508 dp_pa=415.25 mmh2o=42.344 g=161.96 base=1 adc_t=564328 adc_p=326405 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=27073 id=0x58 t_c=35.00 p_pa=101616.25 p_hpa=1016.162 dp_pa=449.84 mmh2o=45.871 g=175.46 base=1 adc_t=564320 adc_p=326605 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=27124 id=0x58 t_c=35.00 p_pa=101601.12 p_hpa=1016.011 dp_pa=464.97 mmh2o=47.414 g=181.36 base=1 adc_t=564312 adc_p=326691 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=27175 id=0x58 t_c=35.00 p_pa=101588.48 p_hpa=1015.885 dp_pa=477.61 mmh2o=48.703 g=186.29 base=1 adc_t=564312 adc_p=326765 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=27226 id=0x58 t_c=35.00 p_pa=101566.05 p_hpa=1015.661 dp_pa=500.04 mmh2o=50.990 g=195.04 base=1 adc_t=564304 adc_p=326894 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=27277 id=0x58 t_c=34.99 p_pa=101548.28 p_hpa=1015.483 dp_pa=517.81 mmh2o=52.802 g=201.97 base=1 adc_t=564288 adc_p=326993 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=27328 id=0x58 t_c=34.98 p_pa=101532.80 p_hpa=1015.328 dp_pa=533.30 mmh2o=54.381 g=208.01 base=1 adc_t=564264 adc_p=327076 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=27379 id=0x58 t_c=34.98 p_pa=101525.81 p_hpa=1015.258 dp_pa=540.28 mmh2o=55.093 g=210.73 base=1 adc_t=564248 adc_p=327112 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=27430 id=0x58 t_c=34.98 p_pa=101519.73 p_hpa=1015.197 dp_pa=546.36 mmh2o=55.713 g=213.10 base=1 adc_t=564240 adc_p=327145 fan=20 spi_us=14.9 upd_us=19.9
+BMP t=27481 id=0x58 t_c=34.97 p_pa=101513.23 p_hpa=1015.132 dp_pa=552.87 mmh2o=56.377 g=215.64 base=1 adc_t=564224 adc_p=327178 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=27532 id=0x58 t_c=34.96 p_pa=101505.38 p_hpa=1015.054 dp_pa=560.72 mmh2o=57.177 g=218.70 base=1 adc_t=564192 adc_p=327214 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=27583 id=0x58 t_c=34.96 p_pa=101501.42 p_hpa=1015.014 dp_pa=564.67 mmh2o=57.581 g=220.25 base=1 adc_t=564176 adc_p=327232 fan=20 spi_us=14.9 upd_us=19.9
+BMP t=27634 id=0x58 t_c=34.95 p_pa=101497.98 p_hpa=1014.980 dp_pa=568.11 mmh2o=57.931 g=221.59 base=1 adc_t=564160 adc_p=327247 fan=20 spi_us=14.8 upd_us=19.7
+BMP t=27685 id=0x58 t_c=34.95 p_pa=101490.28 p_hpa=1014.903 dp_pa=575.81 mmh2o=58.717 g=224.59 base=1 adc_t=564144 adc_p=327287 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=27736 id=0x58 t_c=34.94 p_pa=101485.17 p_hpa=1014.852 dp_pa=580.92 mmh2o=59.238 g=226.58 base=1 adc_t=564128 adc_p=327312 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=27787 id=0x58 t_c=34.94 p_pa=101482.42 p_hpa=1014.824 dp_pa=583.67 mmh2o=59.518 g=227.66 base=1 adc_t=564112 adc_p=327323 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=27838 id=0x58 t_c=34.93 p_pa=101476.28 p_hpa=1014.763 dp_pa=589.81 mmh2o=60.144 g=230.05 base=1 adc_t=564080 adc_p=327349 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=27889 id=0x58 t_c=34.92 p_pa=101473.70 p_hpa=1014.737 dp_pa=592.40 mmh2o=60.408 g=231.06 base=1 adc_t=564064 adc_p=327359 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=27940 id=0x58 t_c=34.92 p_pa=101472.82 p_hpa=1014.728 dp_pa=593.27 mmh2o=60.497 g=231.40 base=1 adc_t=564048 adc_p=327359 fan=20 spi_us=14.8 upd_us=19.7
+BMP t=27991 id=0x58 t_c=34.90 p_pa=101469.27 p_hpa=1014.693 dp_pa=596.82 mmh2o=60.859 g=232.78 base=1 adc_t=564008 adc_p=327367 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=28042 id=0x58 t_c=34.90 p_pa=101467.28 p_hpa=1014.673 dp_pa=598.81 mmh2o=61.062 g=233.56 base=1 adc_t=563984 adc_p=327371 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=28093 id=0x58 t_c=34.89 p_pa=101464.64 p_hpa=1014.646 dp_pa=601.45 mmh2o=61.331 g=234.59 base=1 adc_t=563960 adc_p=327379 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=28144 id=0x58 t_c=34.88 p_pa=101459.90 p_hpa=1014.599 dp_pa=606.20 mmh2o=61.815 g=236.44 base=1 adc_t=563920 adc_p=327394 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=28195 id=0x58 t_c=34.87 p_pa=101457.52 p_hpa=1014.575 dp_pa=608.57 mmh2o=62.057 g=237.37 base=1 adc_t=563904 adc_p=327403 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=28246 id=0x58 t_c=34.86 p_pa=101454.84 p_hpa=1014.548 dp_pa=611.25 mmh2o=62.330 g=238.41 base=1 adc_t=563880 adc_p=327411 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=28297 id=0x58 t_c=34.86 p_pa=101452.55 p_hpa=1014.525 dp_pa=613.55 mmh2o=62.564 g=239.31 base=1 adc_t=563856 adc_p=327417 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=28348 id=0x58 t_c=34.84 p_pa=101450.95 p_hpa=1014.510 dp_pa=615.14 mmh2o=62.727 g=239.93 base=1 adc_t=563808 adc_p=327411 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=28399 id=0x58 t_c=34.83 p_pa=101449.34 p_hpa=1014.493 dp_pa=616.75 mmh2o=62.891 g=240.56 base=1 adc_t=563784 adc_p=327413 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=28450 id=0x58 t_c=34.83 p_pa=101448.63 p_hpa=1014.486 dp_pa=617.46 mmh2o=62.963 g=240.84 base=1 adc_t=563768 adc_p=327412 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=28501 id=0x58 t_c=34.81 p_pa=101444.94 p_hpa=1014.449 dp_pa=621.16 mmh2o=63.340 g=242.28 base=1 adc_t=563712 adc_p=327416 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=28552 id=0x58 t_c=34.81 p_pa=101445.29 p_hpa=1014.453 dp_pa=620.80 mmh2o=63.304 g=242.14 base=1 adc_t=563696 adc_p=327409 fan=20 spi_us=14.9 upd_us=19.7
+BMP t=28603 id=0x58 t_c=34.80 p_pa=101443.81 p_hpa=1014.438 dp_pa=622.28 mmh2o=63.455 g=242.72 base=1 adc_t=563672 adc_p=327410 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=28654 id=0x58 t_c=34.79 p_pa=101439.61 p_hpa=1014.396 dp_pa=626.48 mmh2o=63.884 g=244.35 base=1 adc_t=563632 adc_p=327422 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=28705 id=0x58 t_c=34.78 p_pa=101437.79 p_hpa=1014.378 dp_pa=628.30 mmh2o=64.069 g=245.06 base=1 adc_t=563608 adc_p=327425 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=28756 id=0x58 t_c=34.77 p_pa=101436.52 p_hpa=1014.365 dp_pa=629.58 mmh2o=64.199 g=245.56 base=1 adc_t=563584 adc_p=327425 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=28807 id=0x58 t_c=34.76 p_pa=101433.91 p_hpa=1014.339 dp_pa=632.18 mmh2o=64.464 g=246.58 base=1 adc_t=563552 adc_p=327430 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=28858 id=0x58 t_c=34.75 p_pa=101431.19 p_hpa=1014.312 dp_pa=634.91 mmh2o=64.742 g=247.64 base=1 adc_t=563520 adc_p=327436 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=28909 id=0x58 t_c=34.75 p_pa=101431.33 p_hpa=1014.313 dp_pa=634.77 mmh2o=64.728 g=247.58 base=1 adc_t=563504 adc_p=327430 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=28960 id=0x58 t_c=34.73 p_pa=101428.41 p_hpa=1014.284 dp_pa=637.69 mmh2o=65.026 g=248.72 base=1 adc_t=563456 adc_p=327432 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29011 id=0x58 t_c=34.73 p_pa=101427.02 p_hpa=1014.270 dp_pa=639.08 mmh2o=65.168 g=249.27 base=1 adc_t=563440 adc_p=327435 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29062 id=0x58 t_c=34.72 p_pa=101426.77 p_hpa=1014.268 dp_pa=639.33 mmh2o=65.193 g=249.36 base=1 adc_t=563416 adc_p=327429 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29113 id=0x58 t_c=34.71 p_pa=101425.46 p_hpa=1014.255 dp_pa=640.63 mmh2o=65.326 g=249.87 base=1 adc_t=563392 adc_p=327429 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29164 id=0x58 t_c=34.70 p_pa=101425.11 p_hpa=1014.251 dp_pa=640.98 mmh2o=65.362 g=250.01 base=1 adc_t=563360 adc_p=327421 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29215 id=0x58 t_c=34.69 p_pa=101424.15 p_hpa=1014.241 dp_pa=641.95 mmh2o=65.460 g=250.39 base=1 adc_t=563336 adc_p=327419 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29266 id=0x58 t_c=34.68 p_pa=101423.52 p_hpa=1014.235 dp_pa=642.57 mmh2o=65.524 g=250.63 base=1 adc_t=563312 adc_p=327415 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29317 id=0x58 t_c=34.67 p_pa=101420.52 p_hpa=1014.205 dp_pa=645.58 mmh2o=65.831 g=251.80 base=1 adc_t=563272 adc_p=327420 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29368 id=0x58 t_c=34.67 p_pa=101419.52 p_hpa=1014.195 dp_pa=646.58 mmh2o=65.933 g=252.19 base=1 adc_t=563256 adc_p=327421 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29419 id=0x58 t_c=34.66 p_pa=101418.47 p_hpa=1014.185 dp_pa=647.62 mmh2o=66.039 g=252.60 base=1 adc_t=563240 adc_p=327422 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29470 id=0x58 t_c=34.65 p_pa=101416.49 p_hpa=1014.165 dp_pa=649.60 mmh2o=66.241 g=253.37 base=1 adc_t=563200 adc_p=327421 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29521 id=0x58 t_c=34.64 p_pa=101415.11 p_hpa=1014.151 dp_pa=650.98 mmh2o=66.382 g=253.91 base=1 adc_t=563184 adc_p=327424 fan=20 spi_us=14.8 upd_us=19.7
+BMP t=29572 id=0x58 t_c=34.64 p_pa=101413.72 p_hpa=1014.137 dp_pa=652.38 mmh2o=66.524 g=254.45 base=1 adc_t=563168 adc_p=327427 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29623 id=0x58 t_c=34.63 p_pa=101412.19 p_hpa=1014.122 dp_pa=653.91 mmh2o=66.680 g=255.05 base=1 adc_t=563136 adc_p=327426 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29674 id=0x58 t_c=34.62 p_pa=101413.02 p_hpa=1014.130 dp_pa=653.08 mmh2o=66.595 g=254.73 base=1 adc_t=563120 adc_p=327416 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29725 id=0x58 t_c=34.62 p_pa=101413.77 p_hpa=1014.138 dp_pa=652.32 mmh2o=66.518 g=254.43 base=1 adc_t=563112 adc_p=327409 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29776 id=0x58 t_c=34.61 p_pa=101410.09 p_hpa=1014.097 dp_pa=656.37 mmh2o=66.931 g=256.01 base=1 adc_t=563056 adc_p=327415 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29827 id=0x58 t_c=34.60 p_pa=101408.95 p_hpa=1014.090 dp_pa=657.14 mmh2o=67.010 g=256.31 base=1 adc_t=563048 adc_p=327417 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29878 id=0x58 t_c=34.60 p_pa=101407.94 p_hpa=1014.079 dp_pa=658.16 mmh2o=67.113 g=256.71 base=1 adc_t=563032 adc_p=327418 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29929 id=0x58 t_c=34.59 p_pa=101405.85 p_hpa=1014.059 dp_pa=660.24 mmh2o=67.326 g=257.52 base=1 adc_t=563000 adc_p=327420 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=29980 id=0x58 t_c=34.58 p_pa=101405.93 p_hpa=1014.059 dp_pa=660.16 mmh2o=67.318 g=257.49 base=1 adc_t=562992 adc_p=327417 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=30031 id=0x58 t_c=34.58 p_pa=101406.12 p_hpa=1014.061 dp_pa=659.98 mmh2o=67.299 g=257.42 base=1 adc_t=562976 adc_p=327411 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=30082 id=0x58 t_c=34.57 p_pa=101405.31 p_hpa=1014.053 dp_pa=660.78 mmh2o=67.381 g=257.73 base=1 adc_t=562952 adc_p=327408 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=30133 id=0x58 t_c=34.57 p_pa=101406.59 p_hpa=1014.066 dp_pa=659.50 mmh2o=67.250 g=257.23 base=1 adc_t=562944 adc_p=327398 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=30184 id=0x58 t_c=34.57 p_pa=101406.50 p_hpa=1014.065 dp_pa=659.59 mmh2o=67.260 g=257.27 base=1 adc_t=562936 adc_p=327396 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=30235 id=0x58 t_c=34.55 p_pa=101403.83 p_hpa=1014.038 dp_pa=662.27 mmh2o=67.532 g=258.31 base=1 adc_t=562896 adc_p=327399 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=30286 id=0x58 t_c=34.55 p_pa=101403.48 p_hpa=1014.035 dp_pa=662.62 mmh2o=67.568 g=258.45 base=1 adc_t=562880 adc_p=327396 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=30337 id=0x58 t_c=34.55 p_pa=101401.84 p_hpa=1014.018 dp_pa=664.25 mmh2o=67.735 g=259.09 base=1 adc_t=562872 adc_p=327403 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=30388 id=0x58 t_c=34.54 p_pa=101401.08 p_hpa=1014.011 dp_pa=665.02 mmh2o=67.813 g=259.38 base=1 adc_t=562848 adc_p=327400 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=30439 id=0x58 t_c=34.53 p_pa=101399.52 p_hpa=1013.995 dp_pa=666.57 mmh2o=67.971 g=259.99 base=1 adc_t=562832 adc_p=327404 fan=20 spi_us=14.8 upd_us=19.7
+BMP t=30490 id=0x58 t_c=34.53 p_pa=101399.94 p_hpa=1013.999 dp_pa=666.16 mmh2o=67.929 g=259.83 base=1 adc_t=562824 adc_p=327399 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=30541 id=0x58 t_c=34.53 p_pa=101399.34 p_hpa=1013.993 dp_pa=666.76 mmh2o=67.990 g=260.06 base=1 adc_t=562816 adc_p=327400 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=30592 id=0x58 t_c=34.52 p_pa=101396.43 p_hpa=1013.964 dp_pa=669.66 mmh2o=68.287 g=261.20 base=1 adc_t=562784 adc_p=327407 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=30643 id=0x58 t_c=34.52 p_pa=101396.16 p_hpa=1013.962 dp_pa=669.94 mmh2o=68.315 g=261.30 base=1 adc_t=562776 adc_p=327406 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=30694 id=0x58 t_c=34.51 p_pa=101396.07 p_hpa=1013.961 dp_pa=670.02 mmh2o=68.323 g=261.34 base=1 adc_t=562768 adc_p=327404 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=30745 id=0x58 t_c=34.51 p_pa=101395.13 p_hpa=1013.951 dp_pa=670.96 mmh2o=68.419 g=261.70 base=1 adc_t=562744 adc_p=327402 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=30796 id=0x58 t_c=34.50 p_pa=101394.36 p_hpa=1013.944 dp_pa=671.73 mmh2o=68.498 g=262.00 base=1 adc_t=562736 adc_p=327404 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=30847 id=0x58 t_c=34.50 p_pa=101393.14 p_hpa=1013.931 dp_pa=672.95 mmh2o=68.622 g=262.48 base=1 adc_t=562720 adc_p=327406 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=30898 id=0x58 t_c=34.49 p_pa=101391.11 p_hpa=1013.911 dp_pa=674.98 mmh2o=68.829 g=263.27 base=1 adc_t=562704 adc_p=327413 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=30949 id=0x58 t_c=34.49 p_pa=101390.92 p_hpa=1013.909 dp_pa=675.17 mmh2o=68.848 g=263.34 base=1 adc_t=562688 adc_p=327409 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=31000 id=0x58 t_c=34.49 p_pa=101390.99 p_hpa=1013.910 dp_pa=675.10 mmh2o=68.841 g=263.32 base=1 adc_t=562680 adc_p=327406 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=31051 id=0x58 t_c=34.48 p_pa=101390.47 p_hpa=1013.905 dp_pa=675.62 mmh2o=68.895 g=263.52 base=1 adc_t=562664 adc_p=327404 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=31102 id=0x58 t_c=34.48 p_pa=101389.12 p_hpa=1013.891 dp_pa=676.98 mmh2o=69.032 g=264.05 base=1 adc_t=562648 adc_p=327407 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=31153 id=0x58 t_c=34.47 p_pa=101388.34 p_hpa=1013.883 dp_pa=677.76 mmh2o=69.112 g=264.35 base=1 adc_t=562640 adc_p=327409 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=31204 id=0x58 t_c=34.47 p_pa=101387.70 p_hpa=1013.877 dp_pa=678.39 mmh2o=69.177 g=264.60 base=1 adc_t=562616 adc_p=327405 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=31255 id=0x58 t_c=34.46 p_pa=101386.67 p_hpa=1013.867 dp_pa=679.42 mmh2o=69.282 g=265.00 base=1 adc_t=562600 adc_p=327406 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=31306 id=0x58 t_c=34.46 p_pa=101386.34 p_hpa=1013.863 dp_pa=679.75 mmh2o=69.315 g=265.13 base=1 adc_t=562584 adc_p=327403 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=31357 id=0x58 t_c=34.45 p_pa=101385.56 p_hpa=1013.856 dp_pa=680.53 mmh2o=69.395 g=265.44 base=1 adc_t=562576 adc_p=327405 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=31408 id=0x58 t_c=34.45 p_pa=101383.23 p_hpa=1013.832 dp_pa=682.86 mmh2o=69.632 g=266.34 base=1 adc_t=562552 adc_p=327411 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=31459 id=0x58 t_c=34.44 p_pa=101383.98 p_hpa=1013.840 dp_pa=682.11 mmh2o=69.556 g=266.05 base=1 adc_t=562544 adc_p=327404 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=31510 id=0x58 t_c=34.44 p_pa=101383.66 p_hpa=1013.837 dp_pa=682.44 mmh2o=69.589 g=266.18 base=1 adc_t=562528 adc_p=327401 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=31561 id=0x58 t_c=34.43 p_pa=101383.03 p_hpa=1013.830 dp_pa=683.06 mmh2o=69.653 g=266.42 base=1 adc_t=562504 adc_p=327397 fan=20 spi_us=14.8 upd_us=19.7
+BMP t=31612 id=0x58 t_c=34.43 p_pa=101382.60 p_hpa=1013.826 dp_pa=683.49 mmh2o=69.697 g=266.59 base=1 adc_t=562496 adc_p=327397 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=31663 id=0x58 t_c=34.42 p_pa=101381.59 p_hpa=1013.816 dp_pa=684.50 mmh2o=69.800 g=266.98 base=1 adc_t=562480 adc_p=327398 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=31714 id=0x58 t_c=34.42 p_pa=101381.37 p_hpa=1013.814 dp_pa=684.73 mmh2o=69.823 g=267.07 base=1 adc_t=562464 adc_p=327394 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=31765 id=0x58 t_c=34.41 p_pa=101379.81 p_hpa=1013.798 dp_pa=686.28 mmh2o=69.981 g=267.68 base=1 adc_t=562448 adc_p=327398 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=31816 id=0x58 t_c=34.41 p_pa=101378.86 p_hpa=1013.789 dp_pa=687.23 mmh2o=70.078 g=268.05 base=1 adc_t=562440 adc_p=327401 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=31867 id=0x58 t_c=34.40 p_pa=101377.16 p_hpa=1013.772 dp_pa=688.94 mmh2o=70.252 g=268.71 base=1 adc_t=562408 adc_p=327401 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=31918 id=0x58 t_c=34.40 p_pa=101375.86 p_hpa=1013.759 dp_pa=690.23 mmh2o=70.384 g=269.22 base=1 adc_t=562400 adc_p=327406 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=31969 id=0x58 t_c=34.40 p_pa=101375.25 p_hpa=1013.753 dp_pa=690.84 mmh2o=70.446 g=269.46 base=1 adc_t=562392 adc_p=327407 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=32020 id=0x58 t_c=34.39 p_pa=101373.72 p_hpa=1013.737 dp_pa=692.38 mmh2o=70.603 g=270.05 base=1 adc_t=562360 adc_p=327406 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=32071 id=0x58 t_c=34.38 p_pa=101373.53 p_hpa=1013.735 dp_pa=692.56 mmh2o=70.622 g=270.13 base=1 adc_t=562344 adc_p=327402 fan=20 spi_us=14.9 upd_us=19.9
+BMP t=32122 id=0x58 t_c=34.38 p_pa=101373.86 p_hpa=1013.739 dp_pa=692.23 mmh2o=70.588 g=270.00 base=1 adc_t=562344 adc_p=327400 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=32173 id=0x58 t_c=34.38 p_pa=101373.51 p_hpa=1013.735 dp_pa=692.59 mmh2o=70.624 g=270.14 base=1 adc_t=562328 adc_p=327397 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=32224 id=0x58 t_c=34.37 p_pa=101372.57 p_hpa=1013.726 dp_pa=693.52 mmh2o=70.720 g=270.50 base=1 adc_t=562304 adc_p=327395 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=32275 id=0x58 t_c=34.37 p_pa=101372.48 p_hpa=1013.725 dp_pa=693.62 mmh2o=70.729 g=270.54 base=1 adc_t=562296 adc_p=327393 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=32326 id=0x58 t_c=34.36 p_pa=101371.44 p_hpa=1013.714 dp_pa=694.66 mmh2o=70.835 g=270.94 base=1 adc_t=562280 adc_p=327394 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=32377 id=0x58 t_c=34.35 p_pa=101368.61 p_hpa=1013.686 dp_pa=697.48 mmh2o=71.124 g=272.05 base=1 adc_t=562240 adc_p=327398 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=32428 id=0x58 t_c=34.34 p_pa=101368.25 p_hpa=1013.682 dp_pa=697.84 mmh2o=71.160 g=272.19 base=1 adc_t=562224 adc_p=327395 fan=20 spi_us=14.8 upd_us=19.7
+BMP t=32479 id=0x58 t_c=34.34 p_pa=101367.14 p_hpa=1013.671 dp_pa=698.95 mmh2o=71.273 g=272.62 base=1 adc_t=562200 adc_p=327394 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=32530 id=0x58 t_c=34.33 p_pa=101366.70 p_hpa=1013.667 dp_pa=699.39 mmh2o=71.318 g=272.79 base=1 adc_t=562192 adc_p=327394 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=32581 id=0x58 t_c=34.33 p_pa=101367.37 p_hpa=1013.674 dp_pa=698.73 mmh2o=71.250 g=272.53 base=1 adc_t=562176 adc_p=327385 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=32632 id=0x58 t_c=34.32 p_pa=101366.00 p_hpa=1013.660 dp_pa=700.09 mmh2o=71.390 g=273.07 base=1 adc_t=562144 adc_p=327383 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=32683 id=0x58 t_c=34.32 p_pa=101366.41 p_hpa=1013.664 dp_pa=699.69 mmh2o=71.348 g=272.91 base=1 adc_t=562136 adc_p=327378 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=32734 id=0x58 t_c=34.31 p_pa=101364.08 p_hpa=1013.641 dp_pa=702.02 mmh2o=71.586 g=273.82 base=1 adc_t=562112 adc_p=327384 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=32785 id=0x58 t_c=34.30 p_pa=101362.20 p_hpa=1013.622 dp_pa=703.89 mmh2o=71.777 g=274.55 base=1 adc_t=562080 adc_p=327385 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=32836 id=0x58 t_c=34.29 p_pa=101361.84 p_hpa=1013.618 dp_pa=704.26 mmh2o=71.814 g=274.69 base=1 adc_t=562064 adc_p=327382 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=32887 id=0x58 t_c=34.29 p_pa=101361.23 p_hpa=1013.612 dp_pa=704.86 mmh2o=71.876 g=274.92 base=1 adc_t=562056 adc_p=327383 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=32938 id=0x58 t_c=34.29 p_pa=101360.91 p_hpa=1013.609 dp_pa=705.19 mmh2o=71.909 g=275.05 base=1 adc_t=562040 adc_p=327380 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=32989 id=0x58 t_c=34.28 p_pa=101359.67 p_hpa=1013.597 dp_pa=706.42 mmh2o=72.035 g=275.53 base=1 adc_t=562008 adc_p=327377 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=33040 id=0x58 t_c=34.27 p_pa=101359.14 p_hpa=1013.591 dp_pa=706.95 mmh2o=72.089 g=275.74 base=1 adc_t=561992 adc_p=327375 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=33091 id=0x58 t_c=34.27 p_pa=101359.08 p_hpa=1013.591 dp_pa=707.02 mmh2o=72.096 g=275.77 base=1 adc_t=561984 adc_p=327373 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=33142 id=0x58 t_c=34.26 p_pa=101357.59 p_hpa=1013.576 dp_pa=708.50 mmh2o=72.247 g=276.34 base=1 adc_t=561960 adc_p=327374 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=33193 id=0x58 t_c=34.26 p_pa=101357.06 p_hpa=1013.571 dp_pa=709.03 mmh2o=72.301 g=276.55 base=1 adc_t=561944 adc_p=327372 fan=20 spi_us=14.8 upd_us=19.7
+BMP t=33244 id=0x58 t_c=34.25 p_pa=101356.73 p_hpa=1013.567 dp_pa=709.36 mmh2o=72.335 g=276.68 base=1 adc_t=561928 adc_p=327369 fan=20 spi_us=14.8 upd_us=19.7
+BMP t=33295 id=0x58 t_c=34.24 p_pa=101356.45 p_hpa=1013.565 dp_pa=709.64 mmh2o=72.363 g=276.79 base=1 adc_t=561904 adc_p=327363 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=33346 id=0x58 t_c=34.24 p_pa=101356.70 p_hpa=1013.567 dp_pa=709.39 mmh2o=72.338 g=276.69 base=1 adc_t=561896 adc_p=327359 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=33397 id=0x58 t_c=34.24 p_pa=101354.30 p_hpa=1013.543 dp_pa=711.80 mmh2o=72.583 g=277.63 base=1 adc_t=561880 adc_p=327368 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=33448 id=0x58 t_c=34.23 p_pa=101352.07 p_hpa=1013.521 dp_pa=714.02 mmh2o=72.810 g=278.50 base=1 adc_t=561848 adc_p=327371 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=33499 id=0x58 t_c=34.22 p_pa=101352.31 p_hpa=1013.523 dp_pa=713.78 mmh2o=72.785 g=278.40 base=1 adc_t=561840 adc_p=327367 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=33550 id=0x58 t_c=34.22 p_pa=101350.59 p_hpa=1013.506 dp_pa=715.50 mmh2o=72.961 g=279.07 base=1 adc_t=561824 adc_p=327372 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=33601 id=0x58 t_c=34.21 p_pa=101350.34 p_hpa=1013.503 dp_pa=715.75 mmh2o=72.986 g=279.17 base=1 adc_t=561800 adc_p=327366 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=33652 id=0x58 t_c=34.21 p_pa=101349.47 p_hpa=1013.495 dp_pa=716.62 mmh2o=73.075 g=279.51 base=1 adc_t=561784 adc_p=327366 fan=20 spi_us=14.8 upd_us=19.9
+BMP t=33703 id=0x58 t_c=34.20 p_pa=101348.94 p_hpa=1013.489 dp_pa=717.16 mmh2o=73.130 g=279.72 base=1 adc_t=561768 adc_p=327364 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=33754 id=0x58 t_c=34.20 p_pa=101348.59 p_hpa=1013.486 dp_pa=717.50 mmh2o=73.165 g=279.85 base=1 adc_t=561768 adc_p=327366 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=33805 id=0x58 t_c=34.19 p_pa=101346.81 p_hpa=1013.468 dp_pa=719.28 mmh2o=73.346 g=280.55 base=1 adc_t=561744 adc_p=327369 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=33856 id=0x58 t_c=34.19 p_pa=101347.73 p_hpa=1013.477 dp_pa=718.36 mmh2o=73.252 g=280.19 base=1 adc_t=561736 adc_p=327361 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=33907 id=0x58 t_c=34.19 p_pa=101346.45 p_hpa=1013.465 dp_pa=719.64 mmh2o=73.383 g=280.69 base=1 adc_t=561728 adc_p=327366 fan=20 spi_us=14.9 upd_us=19.9
+BMP t=33958 id=0x58 t_c=34.18 p_pa=101345.34 p_hpa=1013.453 dp_pa=720.75 mmh2o=73.496 g=281.12 base=1 adc_t=561704 adc_p=327365 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=34009 id=0x58 t_c=34.18 p_pa=101344.56 p_hpa=1013.446 dp_pa=721.53 mmh2o=73.576 g=281.43 base=1 adc_t=561696 adc_p=327367 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=34060 id=0x58 t_c=34.17 p_pa=101343.35 p_hpa=1013.434 dp_pa=722.74 mmh2o=73.699 g=281.90 base=1 adc_t=561680 adc_p=327369 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=34111 id=0x58 t_c=34.17 p_pa=101342.66 p_hpa=1013.427 dp_pa=723.44 mmh2o=73.770 g=282.17 base=1 adc_t=561664 adc_p=327368 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=34162 id=0x58 t_c=34.16 p_pa=101342.84 p_hpa=1013.428 dp_pa=723.26 mmh2o=73.752 g=282.10 base=1 adc_t=561648 adc_p=327362 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=34213 id=0x58 t_c=34.16 p_pa=101343.08 p_hpa=1013.431 dp_pa=723.02 mmh2o=73.727 g=282.01 base=1 adc_t=561640 adc_p=327358 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=34264 id=0x58 t_c=34.15 p_pa=101341.95 p_hpa=1013.419 dp_pa=724.15 mmh2o=73.843 g=282.45 base=1 adc_t=561616 adc_p=327357 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=34315 id=0x58 t_c=34.15 p_pa=101340.42 p_hpa=1013.404 dp_pa=725.67 mmh2o=73.998 g=283.04 base=1 adc_t=561600 adc_p=327361 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=34366 id=0x58 t_c=34.15 p_pa=101340.33 p_hpa=1013.403 dp_pa=725.77 mmh2o=74.007 g=283.08 base=1 adc_t=561592 adc_p=327359 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=34417 id=0x58 t_c=34.14 p_pa=101338.60 p_hpa=1013.386 dp_pa=727.49 mmh2o=74.184 g=283.75 base=1 adc_t=561576 adc_p=327364 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=34468 id=0x58 t_c=34.14 p_pa=101339.53 p_hpa=1013.395 dp_pa=726.56 mmh2o=74.089 g=283.39 base=1 adc_t=561568 adc_p=327356 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=34519 id=0x58 t_c=34.13 p_pa=101339.44 p_hpa=1013.394 dp_pa=726.66 mmh2o=74.098 g=283.43 base=1 adc_t=561560 adc_p=327354 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=34570 id=0x58 t_c=34.13 p_pa=101338.59 p_hpa=1013.386 dp_pa=727.50 mmh2o=74.184 g=283.76 base=1 adc_t=561544 adc_p=327354 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=34621 id=0x58 t_c=34.12 p_pa=101338.14 p_hpa=1013.381 dp_pa=727.95 mmh2o=74.231 g=283.93 base=1 adc_t=561520 adc_p=327349 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=34672 id=0x58 t_c=34.12 p_pa=101337.37 p_hpa=1013.374 dp_pa=728.73 mmh2o=74.309 g=284.23 base=1 adc_t=561512 adc_p=327351 fan=20 spi_us=14.9 upd_us=19.9
+BMP t=34723 id=0x58 t_c=34.11 p_pa=101336.16 p_hpa=1013.362 dp_pa=729.94 mmh2o=74.433 g=284.71 base=1 adc_t=561496 adc_p=327353 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=34774 id=0x58 t_c=34.11 p_pa=101334.88 p_hpa=1013.349 dp_pa=731.22 mmh2o=74.564 g=285.21 base=1 adc_t=561472 adc_p=327353 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=34825 id=0x58 t_c=34.10 p_pa=101334.00 p_hpa=1013.340 dp_pa=732.09 mmh2o=74.653 g=285.55 base=1 adc_t=561456 adc_p=327353 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=34876 id=0x58 t_c=34.10 p_pa=101333.73 p_hpa=1013.337 dp_pa=732.36 mmh2o=74.680 g=285.65 base=1 adc_t=561448 adc_p=327352 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=34927 id=0x58 t_c=34.09 p_pa=101332.27 p_hpa=1013.323 dp_pa=733.82 mmh2o=74.829 g=286.22 base=1 adc_t=561408 adc_p=327348 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=34978 id=0x58 t_c=34.08 p_pa=101331.23 p_hpa=1013.312 dp_pa=734.86 mmh2o=74.935 g=286.63 base=1 adc_t=561392 adc_p=327349 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=35029 id=0x58 t_c=34.08 p_pa=101329.71 p_hpa=1013.297 dp_pa=736.38 mmh2o=75.090 g=287.22 base=1 adc_t=561376 adc_p=327353 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=35080 id=0x58 t_c=34.07 p_pa=101329.69 p_hpa=1013.297 dp_pa=736.41 mmh2o=75.093 g=287.23 base=1 adc_t=561360 adc_p=327348 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=35131 id=0x58 t_c=34.07 p_pa=101329.01 p_hpa=1013.290 dp_pa=737.09 mmh2o=75.162 g=287.49 base=1 adc_t=561360 adc_p=327352 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=35182 id=0x58 t_c=34.06 p_pa=101327.19 p_hpa=1013.272 dp_pa=738.91 mmh2o=75.347 g=288.20 base=1 adc_t=561336 adc_p=327355 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=35233 id=0x58 t_c=34.06 p_pa=101326.86 p_hpa=1013.269 dp_pa=739.23 mmh2o=75.381 g=288.33 base=1 adc_t=561320 adc_p=327352 fan=20 spi_us=14.8 upd_us=19.7
+BMP t=35284 id=0x58 t_c=34.06 p_pa=101326.42 p_hpa=1013.264 dp_pa=739.67 mmh2o=75.426 g=288.50 base=1 adc_t=561312 adc_p=327352 fan=20 spi_us=14.8 upd_us=19.7
+BMP t=35335 id=0x58 t_c=34.05 p_pa=101327.01 p_hpa=1013.270 dp_pa=739.09 mmh2o=75.366 g=288.27 base=1 adc_t=561304 adc_p=327346 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=35386 id=0x58 t_c=34.05 p_pa=101326.05 p_hpa=1013.260 dp_pa=740.05 mmh2o=75.464 g=288.65 base=1 adc_t=561280 adc_p=327344 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=35437 id=0x58 t_c=34.04 p_pa=101325.78 p_hpa=1013.258 dp_pa=740.31 mmh2o=75.491 g=288.75 base=1 adc_t=561272 adc_p=327343 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=35488 id=0x58 t_c=34.04 p_pa=101325.96 p_hpa=1013.260 dp_pa=740.13 mmh2o=75.473 g=288.68 base=1 adc_t=561256 adc_p=327337 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=35539 id=0x58 t_c=34.03 p_pa=101325.94 p_hpa=1013.259 dp_pa=740.16 mmh2o=75.475 g=288.69 base=1 adc_t=561240 adc_p=327332 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=35590 id=0x58 t_c=34.03 p_pa=101325.67 p_hpa=1013.257 dp_pa=740.42 mmh2o=75.502 g=288.80 base=1 adc_t=561232 adc_p=327331 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=35641 id=0x58 t_c=34.03 p_pa=101325.83 p_hpa=1013.258 dp_pa=740.27 mmh2o=75.486 g=288.73 base=1 adc_t=561216 adc_p=327325 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=35692 id=0x58 t_c=34.02 p_pa=101324.72 p_hpa=1013.247 dp_pa=741.38 mmh2o=75.599 g=289.17 base=1 adc_t=561192 adc_p=327324 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=35743 id=0x58 t_c=34.01 p_pa=101324.02 p_hpa=1013.240 dp_pa=742.07 mmh2o=75.670 g=289.44 base=1 adc_t=561176 adc_p=327323 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=35794 id=0x58 t_c=34.01 p_pa=101323.41 p_hpa=1013.234 dp_pa=742.68 mmh2o=75.732 g=289.68 base=1 adc_t=561168 adc_p=327324 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=35845 id=0x58 t_c=34.00 p_pa=101323.16 p_hpa=1013.232 dp_pa=742.93 mmh2o=75.758 g=289.77 base=1 adc_t=561144 adc_p=327318 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=35896 id=0x58 t_c=34.00 p_pa=101323.06 p_hpa=1013.231 dp_pa=743.03 mmh2o=75.768 g=289.81 base=1 adc_t=561136 adc_p=327316 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=35947 id=0x58 t_c=34.00 p_pa=101320.15 p_hpa=1013.201 dp_pa=745.95 mmh2o=76.065 g=290.95 base=1 adc_t=561120 adc_p=327328 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=35998 id=0x58 t_c=33.99 p_pa=101319.39 p_hpa=1013.194 dp_pa=746.70 mmh2o=76.143 g=291.25 base=1 adc_t=561096 adc_p=327325 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=36049 id=0x58 t_c=33.98 p_pa=101319.70 p_hpa=1013.197 dp_pa=746.39 mmh2o=76.111 g=291.12 base=1 adc_t=561080 adc_p=327318 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=36100 id=0x58 t_c=33.98 p_pa=101319.34 p_hpa=1013.193 dp_pa=746.75 mmh2o=76.147 g=291.26 base=1 adc_t=561064 adc_p=327315 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=36151 id=0x58 t_c=33.98 p_pa=101318.56 p_hpa=1013.186 dp_pa=747.53 mmh2o=76.227 g=291.57 base=1 adc_t=561056 adc_p=327317 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=36202 id=0x58 t_c=33.97 p_pa=101316.78 p_hpa=1013.168 dp_pa=749.31 mmh2o=76.409 g=292.26 base=1 adc_t=561032 adc_p=327320 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=36253 id=0x58 t_c=33.97 p_pa=101316.69 p_hpa=1013.167 dp_pa=749.41 mmh2o=76.418 g=292.30 base=1 adc_t=561024 adc_p=327318 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=36304 id=0x58 t_c=33.70 p_pa=101285.66 p_hpa=1012.857 dp_pa=780.44 mmh2o=79.582 g=304.40 base=1 adc_t=560168 adc_p=327229 fan=20 spi_us=14.8 upd_us=19.8
+BMP t=36355 id=0x58 t_c=33.69 p_pa=101284.12 p_hpa=1012.841 dp_pa=781.97 mmh2o=79.739 g=305.00 base=1 adc_t=560136 adc_p=327228 fan=20 spi_us=14.9 upd_us=19.8
+BMP t=36406 id=0x58 t_c=33.62 p_pa=101276.30 p_hpa=1012.763 dp_pa=789.79 mmh2o=80.536 g=308.05 base=1 adc_t=559912 adc_p=327203 fan=20 spi_us=14.9 upd_us=19.8
+BMP OFF

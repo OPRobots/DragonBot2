@@ -1,0 +1,85 @@
+# Runbook-check F1 — validación por emulación (2026-12-10)
+
+> Firmware: F1 `8986fca` (ya flasheado; no se reflasheó).
+> Control: OpenOCD 0.12.0 (xPack) telnet :4444; GDB no se usó.
+> Captura: `evidence/pressure/F1/P1-runbook/` (no sobrescribe P1).
+> Emulación: MODE/SELECT con GPIO PA7/PA6 + `btn_menu_*_ms`; rueda izquierda
+> con `left_total_ticks=200` (umbral ~143). **No se escribe `valueConfig`
+> directamente**: lo incrementa `menu_config_up()` al consumir `btn_menu_up`.
+> El pulso físico del encoder no se ejercita; el estado del encoder se emula.
+
+## Secuencia ejecutada
+
+1. `reset run` (OpenOCD).
+2. MODE corto (GPIO PA7 alto ~60 ms; release con flag a 0) para salir de
+   `sensors_calibration(false)` (`src/sensors.c:187`). Si a los ~6 s sigue en la
+   función, repetir.
+3. MODE largo (PA7 alto ~500 ms) → `menu_run_handler()` devuelve pulsación
+   larga y `menu_handler()` entra en CONFIG (`src/menu.c:25-29`).
+4. MODE corto (~60 ms) → `modeConfig=DEBUG` (`src/menu_configs.c:98-112`).
+5. 9 × `left_total_ticks=200` + 180 ms: `check_encoder_buttons()` activa
+   `btn_menu_up`, `get_menu_up_btn()` lo consume y `menu_config_up()` sube
+   `valueConfig[1]` 1..9 (`src/buttons.c:27-33`, `src/menu_configs.c:119-121`).
+6. SELECT corto (~60 ms) → `check_debug_active()` activa la demo
+   (`src/debug.c:140-155`).
+7. SELECT corto (~60 ms) → `BMP OFF` y ventilador a 0 (`src/debug.c:91-99`).
+8. MODE largo (~500 ms) → CONFIG → MENU_RUN.
+
+## Traza (timestamps relativos al inicio)
+
+```text
+[   0.68s] >>> reset run
+[   3.68s] --- MODE hold=60 ms ---
+[   5.05s]     high_ticks=139 ms flag=0x00000D05
+[  12.51s] PC tras la comprobación de calibración: 0x08001C00
+[  14.20s] ESTADO tras boot: {'pc': 134224892, 'current_menu': 0, 'modeConfig': 0, 'valueConfig1': 0, 'debug_enabled': 0, 'fans_active': 0, 'fans_fan': 0, 'left_ticks': 0, 'clock_ticks': 10031, 'debug_last_print': 0}
+[  14.31s] --- MODE hold=500 ms ---
+[  16.12s]     high_ticks=578 ms flag=0x0000279E
+[  18.91s] ESTADO tras MODE largo: {'pc': 134269682, 'current_menu': 0, 'modeConfig': 0, 'valueConfig1': 0, 'debug_enabled': 0, 'fans_active': 0, 'fans_fan': 0, 'left_ticks': 0, 'clock_ticks': 11250, 'debug_last_print': 0}
+[  19.02s] REINTENTO MODE largo
+[  19.02s] --- MODE hold=500 ms ---
+[  20.84s]     high_ticks=578 ms flag=0x00002C61
+[  23.63s] ESTADO tras reintento MODE largo: {'pc': 134269636, 'current_menu': 1, 'modeConfig': 0, 'valueConfig1': 0, 'debug_enabled': 0, 'fans_active': 0, 'fans_fan': 0, 'left_ticks': 0, 'clock_ticks': 12469, 'debug_last_print': 0}
+[  23.74s] --- MODE hold=60 ms ---
+[  25.11s]     high_ticks=138 ms flag=0x00003124
+[  27.90s] ESTADO tras MODE corto a DEBUG: {'pc': 134238640, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 0, 'debug_enabled': 0, 'fans_active': 0, 'fans_fan': 0, 'left_ticks': 0, 'clock_ticks': 13248, 'debug_last_print': 0}
+[  29.01s]     rueda 1/9: valueConfig[1]=1 left_ticks=0
+[  30.11s]     rueda 2/9: valueConfig[1]=2 left_ticks=0
+[  31.21s]     rueda 3/9: valueConfig[1]=3 left_ticks=0
+[  32.31s]     rueda 4/9: valueConfig[1]=4 left_ticks=0
+[  33.41s]     rueda 5/9: valueConfig[1]=5 left_ticks=0
+[  34.51s]     rueda 6/9: valueConfig[1]=6 left_ticks=0
+[  35.61s]     rueda 7/9: valueConfig[1]=7 left_ticks=0
+[  36.72s]     rueda 8/9: valueConfig[1]=8 left_ticks=0
+[  37.82s]     rueda 9/9: valueConfig[1]=9 left_ticks=0
+[  39.49s] ESTADO tras 9 pulsos de rueda: {'pc': 134238642, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 9, 'debug_enabled': 0, 'fans_active': 0, 'fans_fan': 0, 'left_ticks': 0, 'clock_ticks': 16950, 'debug_last_print': 0}
+[  39.60s] --- SELECT hold=60 ms ---
+[  40.97s]     high_ticks=139 ms flag=0x000042A5
+[  44.17s] ESTADO demo activa: {'pc': 134272376, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 9, 'debug_enabled': 1, 'fans_active': 1, 'fans_fan': 0, 'left_ticks': 0, 'clock_ticks': 18129, 'debug_last_print': 18067}
+[  56.84s] ESTADO demo estable: {'pc': 134272772, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 9, 'debug_enabled': 1, 'fans_active': 1, 'fans_fan': 20, 'left_ticks': 4294967290, 'clock_ticks': 29239, 'debug_last_print': 29185}
+[  56.95s] --- SELECT hold=60 ms ---
+[  58.32s]     high_ticks=138 ms flag=0x000072A6
+[  61.61s] ESTADO tras salir: {'pc': 134232892, 'current_menu': 1, 'modeConfig': 1, 'valueConfig1': 0, 'debug_enabled': 0, 'fans_active': 0, 'fans_fan': 0, 'left_ticks': 4294967295, 'clock_ticks': 30518, 'debug_last_print': 29389}
+[  61.72s] --- MODE hold=500 ms ---
+[  63.54s]     high_ticks=579 ms flag=0x000077A4
+[  66.33s] ESTADO vuelta a RUN: {'pc': 134231490, 'current_menu': 0, 'modeConfig': 0, 'valueConfig1': 0, 'debug_enabled': 0, 'fans_active': 0, 'fans_fan': 0, 'left_ticks': 4294967295, 'clock_ticks': 31737, 'debug_last_print': 29389}
+```
+
+## Resultado
+
+- La demo arrancó: `BMP DEMO t=17200 fan=0`; 2 s después
+  `BMP DEMO t=19201 fan=20`; 8 s a 20 %; `BMP OFF` al salir.
+- Captura: 309 líneas, 239 muestras `BMP t=...`, `stop_reason=bmp_off`.
+- P1 sobre esta captura: **PASS** (|Δadc_p| 3302,72 counts; σ OFF 4,08;
+  SPI 14,8 µs; update 15,2 µs; `BMP OFF`).
+- El primer MODE largo no fue visto (se quedó en `current_menu=0`); se repitió
+  una vez y entró en CONFIG. El resto de pasos entró a la primera.
+- `valueConfig[1]` pasó 1,2,...,9 exactamente; `debug_enabled` 0→1→0;
+  `fans_fan` 0→20→0; `left_total_ticks` volvió a 0 tras cada pulso (salvo el
+  residuo del encoder al final, sin efecto en el menú).
+
+## Límite de la emulación
+
+No se giró físicamente la rueda: se escribió `left_total_ticks`, que es la
+entrada que lee `get_encoder_left_ticks()`. Queda pendiente ejercitar el pulso
+físico del encoder (10 mm) en una validación humana.

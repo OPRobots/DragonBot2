@@ -1,0 +1,44 @@
+Processing custom_STM32F405RGT6 (platform: ststm32; board: genericSTM32F405RG; framework: libopencm3)
+--------------------------------------------------------------------------------
+Verbose mode can be enabled via `-v, --verbose` option
+CONFIGURATION: https://docs.platformio.org/page/boards/ststm32/genericSTM32F405RG.html
+PLATFORM: ST STM32 (16.1.0) > STM32F405RG (128k RAM. 1024k Flash)
+HARDWARE: STM32F405RGT6 168MHz, 128KB RAM, 896KB Flash
+DEBUG: Current (stlink) External (blackmagic, jlink, stlink)
+PACKAGES: 
+ - framework-libopencm3 @ 1.10000.200730 (1.0.0) 
+ - tool-dfuutil @ 1.11.0 
+ - tool-openocd @ 3.1200.0 (12.0) 
+ - tool-stm32duino @ 1.0.1 
+ - toolchain-gccarmnoneeabi @ 1.70201.0 (7.2.1)
+LDF: Library Dependency Finder -> https://bit.ly/configure-pio-ldf
+LDF Modes: Finder ~ chain, Compatibility ~ soft
+Found 1 compatible libraries
+Scanning dependencies...
+Dependency Graph
+|-- lsm6dsr_reg
+Building in release mode
+Checking size .pio/build/custom_STM32F405RGT6/firmware.elf
+Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
+RAM:   [=         ]   5.6% (used 7348 bytes from 131072 bytes)
+Flash: [=         ]   7.0% (used 64224 bytes from 917504 bytes)
+Configuring upload protocol...
+AVAILABLE: blackmagic, dfu, jlink, serial, stlink
+CURRENT: upload_protocol = stlink
+Uploading .pio/build/custom_STM32F405RGT6/firmware.elf
+xPack Open On-Chip Debugger 0.12.0-01004-g9ea7f3d64-dirty (2023-01-30-15:03)
+Licensed under GNU GPL v2
+For bug reports, read
+	http://openocd.org/doc/doxygen/bugs.html
+debug_level: 1
+
+hla_swd
+[stm32f4x.cpu] halted due to debug-request, current mode: Thread 
+xPSR: 0x01000000 pc: 0x0800e260 msp: 0x20020000
+** Programming Started **
+** Programming Finished **
+** Verify Started **
+** Verified OK **
+** Resetting Target **
+shutdown command invoked
+========================= [SUCCESS] Took 3.02 seconds =========================

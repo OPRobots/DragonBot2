@@ -1,0 +1,41 @@
+test=P1
+result=PASS
+samples=215
+off_samples=39
+on_samples=137
+on_raw_samples=176
+step_t_ms=13223
+stable_start_t_ms=15251
+mean_adc_p_off=323032.56
+sigma_adc_p_off=3.56
+mean_adc_p_on=326449.27
+sigma_adc_p_on=28.95
+delta_adc_p=3416.71
+abs_delta_adc_p=3416.71
+max_spi_us=14.80
+max_upd_us=15.20
+malformed=0
+spi_limit_us=25
+update_limit_us=60
+delta_min_counts=20
+delta_min_sigma=5
+bmp_off=1
+check.init=PASS (id=0x58)
+check.cal=PASS (12 coeficientes)
+check.cfg=PASS (mode=normal osrs_t=2 osrs_p=16 iir=4 read_hz=20 divider=50)
+check.windows=PASS (off=39 on_estable=137 de 176 (mínimo 20; rampa 2000 ms descartada))
+check.bmp_off=PASS (BMP OFF presente)
+check.fan_levels=PASS (niveles=[0, 20])
+check.delta_counts=PASS (|Δ|=3416.7 counts (mínimo 20))
+check.delta_sigma=PASS (|Δ|=3416.7 >= 5σ_off=17.8)
+check.spi_budget=PASS (máx=14.8 µs (límite 25))
+check.update_budget=PASS (máx=15.2 µs (límite 60))
+# --- añadido manual: análisis offline de pressure-offline.md (no generado por _pressure_bench.py) ---
+offline_analysis=pressure-offline.md
+p_off_pa=102331.13
+p_on_stable_pa=101602.79
+delta_p_pa=-728.34
+delta_p_suction_pa=728.34
+thermal_term_pa=-146.04
+delta_raw_offline_last5s=3406.10
+p1_verdict=pass_magnitude_raw_up_means_pressure_down

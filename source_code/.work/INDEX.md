@@ -4,6 +4,7 @@
 
 | Slug | Tipo | Fase | Estado | Creado | Actualizado | Documento | Resumen |
 |---|---|---|---|---|---|---|---|
+| suction_pressure | feature | F3 | closed | 2026-12-10 | 2026-12-10 | [features/suction_pressure/ROADMAP.md](features/suction_pressure/ROADMAP.md) | Diagnóstico de presión bajo la falda con BMP280 (raw, Pa, ΔP, mmH2O y gramos), sin control ni esperas en el SysTick. |
 | track_overlays | feature | F2 | closed | 2026-12-08 | 2026-12-08 | [features/track_overlays/ROADMAP.md](features/track_overlays/ROADMAP.md) | Ingesta serie del log de odometría y overlays SVG sobre las pistas opr/exotic. |
 | debug_dashboard | feature | F2 | closed | 2026-12-08 | 2026-12-08 | [features/debug_dashboard/ROADMAP.md](features/debug_dashboard/ROADMAP.md) | Un único entrypoint que captura/lee el volcado de debug y genera, además del overlay, un dashboard SVG/PNG de todos los bloques. |
 | robotracer_map | feature | F0 | planned | 2026-11-20 | 2026-11-20 | [features/robotracer_map/ROADMAP.md](features/robotracer_map/ROADMAP.md) | Mapa de Robotracer |

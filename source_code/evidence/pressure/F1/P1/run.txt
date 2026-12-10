@@ -1,0 +1,18 @@
+tool=_pressure_bench.py version=1.0
+command=/mnt/OPRobots/DragonBot2/source_code/tools/bench/_pressure_bench.py --capture --port /dev/ttyACM0 --baud 115200 --timeout 180 --idle-timeout 60 --output evidence/pressure/F1/P1
+started_utc=2026-12-10T16:17:13+00:00
+port=/dev/ttyACM0
+baud=115200
+timeout_s=180
+idle_timeout_s=60
+stop_reason=bmp_off
+duration_s=62.0
+bytes=18846
+lines=285
+capture=evidence/pressure/F1/P1/capture.txt
+
+control=openocd-telnet
+openocd=0.12.0-01004-g9ea7f3d64
+control_trace=gdb.txt
+autonomous=1
+previous_attempts=attempt-1-idle,attempt-2-no-mode
