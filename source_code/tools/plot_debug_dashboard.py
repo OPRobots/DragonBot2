@@ -2,8 +2,9 @@
 """Dashboard de debug del volcado completo (F1).
 
 Genera un SVG (y PNG/split optativos) con un panel por familia de datos del
-volcado de ``main``: pose, velocidades, sensor de línea, batería, PWM, slip/gyro
-y rumbo. Usa matplotlib Agg de forma **lazy**: si falta, lanza
+volcado de ``main``: pose, velocidades, sensor de línea, batería, PWM, slip/gyro,
+rumbo y barómetro (presión, succión, ventilador, temperatura y ambiente). Usa
+matplotlib Agg de forma **lazy**: si falta, lanza
 ``DashboardUnavailable`` y el entrypoint conserva ``.txt``/overlay con código 4.
 
 Uso:
@@ -21,6 +22,7 @@ from __future__ import annotations
 import html
 import math
 import re
+import statistics
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -37,8 +39,13 @@ from debug_log import DebugLog  # noqa: E402
 DEFAULT_MAX_POINTS = 6000
 DASHBOARD_MAX_BYTES = 20 * 1024 * 1024
 PNG_DPI = 220
-MAX_GAP_MS = 50.0
-MAX_GAP_S = MAX_GAP_MS / 1000.0
+# Hueco adaptativo por serie (ver ``_segments``): umbral = 4x la mediana
+# del dt, acotado a [MIN_GAP_S, MAX_GAP_S]. El suelo 0.05 s conserva el corte
+# previo para series rápidas (no las fragmenta más) y el techo 1.0 s sigue
+# partiendo huecos reales.
+GAP_FACTOR = 4.0
+MIN_GAP_S = 0.05
+MAX_GAP_S = 1.0
 
 # D13: tema oscuro (el fondo coincide con las pistas).
 DARK_BG = "#000000"
@@ -53,6 +60,8 @@ START_COLOR = "#4ade80"
 END_COLOR = "#f87171"
 
 PANEL_ORDER = debug_log.PANEL_ORDER
+# Paneles opcionales: solo aparecen si el volcado trae bloques de barómetro.
+BAROMETER_PANELS = ("pressure", "suction", "fan", "temperature", "ambient")
 PANEL_TITLES = {
     "pose": "Pose XY",
     "linear-speed": "Velocidad lineal",
@@ -63,6 +72,11 @@ PANEL_TITLES = {
     "pwm": "PWM y tensión angular",
     "slip-gyro": "Slip, gyro y encoder",
     "heading": "Rumbo",
+    "pressure": "Presión",
+    "suction": "Succión",
+    "fan": "Ventilador",
+    "temperature": "Temperatura",
+    "ambient": "Presión ambiente y delta",
 }
 
 KIND_LABELS = {
@@ -72,6 +86,8 @@ KIND_LABELS = {
     "odometry_debug": "Odometría debug",
     "macroarray": "Macroarray",
     "yaw_step": "Yaw step",
+    "barometer": "Barómetro",
+    "barometer_debug": "Barómetro debug",
     "other": "Other",
 }
 
@@ -91,6 +107,12 @@ COLORS = {
     "pwm_right": "#fb7185",
     "angular_voltage": "#f472b6",
     "slip": "#f87171",
+    "pressure": "#38bdf8",
+    "ambient": "#60a5fa",
+    "delta": "#fb923c",
+    "suction": "#4ade80",
+    "fan": "#c084fc",
+    "temperature": "#facc15",
     "zero": "#6b7280",
     "band": "#6b7280",
 }
@@ -185,17 +207,38 @@ def decimate(t: Sequence[float], y: Sequence[float], max_points: int) -> list[tu
     return out
 
 
-def _segments(points: Sequence[tuple[float, float]]) -> list[list[tuple[float, float]]]:
-    """Parte una serie donde el hueco supera ``MAX_GAP_S``; no inserta NaN.
+def _gap_threshold(points: Sequence[tuple[float, float]]) -> float:
+    """Umbral de hueco adaptativo a la cadencia real de la serie.
 
-    ``points`` llega con X en **segundos** (ver ``_draw_series``), así que el
-    umbral es ``MAX_GAP_S`` y no ``MAX_GAP_MS``.
+    ``GAP_FACTOR`` veces la mediana de los intervalos positivos, acotado a
+    ``[MIN_GAP_S, MAX_GAP_S]``. Con menos de dos intervalos no se parte: el
+    umbral devuelto es ``math.inf``.
+    """
+    intervals = sorted(
+        current[0] - previous[0]
+        for previous, current in zip(points, points[1:])
+        if current[0] > previous[0]
+    )
+    if len(intervals) < 2:
+        return math.inf
+    median = statistics.median(intervals)
+    return min(max(GAP_FACTOR * median, MIN_GAP_S), MAX_GAP_S)
+
+
+def _segments(points: Sequence[tuple[float, float]]) -> list[list[tuple[float, float]]]:
+    """Parte una serie donde el hueco supera el umbral adaptativo; sin NaN.
+
+    ``points`` llega con X en **segundos** (ver ``_draw_series``). El umbral
+    depende de la cadencia de la propia serie (``_gap_threshold``): una serie
+    regular de 20 Hz (dt 50 ms) o 1 kHz no se parte por jitter normal, pero un
+    hueco real (> 1 s) sí.
     """
     if not points:
         return []
+    threshold = _gap_threshold(points)
     chunks = [[points[0]]]
     for previous, current in zip(points, points[1:]):
-        if current[0] - previous[0] > MAX_GAP_S:
+        if current[0] - previous[0] > threshold:
             chunks.append([current])
         else:
             chunks[-1].append(current)
@@ -251,6 +294,7 @@ def _t0(log: DebugLog) -> float:
 def _series_for_panel(log: DebugLog, panel: str) -> list[Series]:
     control = log.select(debug_log.CONTROL_FAMILY)
     odometry = log.select(debug_log.ODOMETRY_FAMILY)
+    barometer = log.select(debug_log.BAROMETER_FAMILY)
     macro = log.macroarray()
     series: list[Series] = []
 
@@ -297,6 +341,17 @@ def _series_for_panel(log: DebugLog, panel: str) -> list[Series]:
         add(_series(odometry, "gyro_bias", "gyro_bias (odometry_debug)", COLORS["gyro"], "rad/s", ":"))
     elif panel == "heading":
         add(_series(odometry, "angle", "angle (odometry)", COLORS["ekf"], "deg"))
+    elif panel == "pressure":
+        add(_series(barometer, "pressure_pa", "presión", COLORS["pressure"], "Pa"))
+    elif panel == "suction":
+        add(_series(barometer, "suction_grams", "succión", COLORS["suction"], "g"))
+    elif panel == "fan":
+        add(_series(barometer, "fan_speed", "ventilador", COLORS["fan"], "%"))
+    elif panel == "temperature":
+        add(_series(barometer, "temperature_c", "temperatura", COLORS["temperature"], "°C"))
+    elif panel == "ambient":
+        add(_series(barometer, "ambient_pa", "ambiente", COLORS["ambient"], "Pa"))
+        add(_series(barometer, "delta_pa", "delta", COLORS["delta"], "Pa"))
     return series
 
 
@@ -312,6 +367,10 @@ def _format_value(unit: str, value: float) -> str:
         return f"{value:.0f}"
     if unit == "deg":
         return f"{value:.1f}"
+    if unit == "%":
+        return f"{value:.0f}"
+    if unit in ("Pa", "g", "°C"):
+        return f"{value:.2f}"
     return f"{value:.2f}"
 
 
@@ -1096,7 +1155,7 @@ def _selftest() -> int:
             label="exotic",
             layout_state=layout_state,
         )
-        expected = list(PANEL_ORDER)
+        expected = [panel for panel in PANEL_ORDER if panel not in BAROMETER_PANELS]
         check("panels.exact", list(result.panels) == expected, str(result.panels))
         check("panels.attr", _attribute(dashboard, "data-panels") == ",".join(expected))
         check("attrs.dashboard", _attribute(dashboard, "data-dashboard") == "1")
@@ -1365,6 +1424,30 @@ def _selftest() -> int:
         check("gap.segments", len(_segments(gap_points)) == 2, str(_segments(gap_points)))
         normal_points = [(value / 1000.0, y) for value, y in zip([0, 20, 40], [0, 1, 2])]
         check("gap.normal", len(_segments(normal_points)) == 1, str(_segments(normal_points)))
+        # 9b) Barómetro a 20 Hz con jitter 45–65 ms: una sola línea.
+        jitter_points: list[tuple[float, float]] = []
+        elapsed = 0.0
+        for index, dt_ms in enumerate((65, 45, 50, 60, 55) * 8):
+            jitter_points.append((elapsed, 101000.0 + index))
+            elapsed += dt_ms / 1000.0
+        check(
+            "gap.jitter_barometer",
+            len(_segments(jitter_points)) == 1,
+            str(len(_segments(jitter_points))),
+        )
+        # 9c) Hueco real de 1,5 s entre muestras regulares: sí parte.
+        real_gap = [
+            (0.0, 0.0),
+            (0.05, 1.0),
+            (0.10, 2.0),
+            (1.60, 3.0),
+            (1.65, 4.0),
+        ]
+        check(
+            "gap.real_gap",
+            len(_segments(real_gap)) == 2,
+            str(len(_segments(real_gap))),
+        )
         gap_dashboard = base / "gap-dashboard.svg"
         gap_result = build_dashboard(
             gap_log, gap_dashboard, title=title, label="gap"
@@ -1424,6 +1507,46 @@ def _selftest() -> int:
             _attribute(first, "data-panels") == _attribute(second, "data-panels"),
         )
         check("repeat.no_date", "Date:" not in first.read_text(encoding="utf-8"))
+
+        # 11) Barómetro: paneles propios sin tocar los del fixture.
+        barometer_log = debug_log.parse_stream(
+            [
+                "t,temperature_c,pressure_pa,suction_grams,fan_speed",
+                "0,25.0,101325.0,0.0,0",
+                "50,25.0,101320.0,1.5,20",
+                "t,adc_p,adc_t,temperature_c,pressure_pa,ambient_pa,"
+                "delta_pa,suction_grams,fan_speed,flags",
+                "0,1000,2000,25.0,101325.0,101325.0,0.0,0.0,0,3",
+                "50,1001,2001,25.0,101320.0,101325.0,5.0,1.9,20,3",
+            ]
+        )
+        barometer_dashboard = base / "barometer-dashboard.svg"
+        barometer_result = build_dashboard(
+            barometer_log,
+            barometer_dashboard,
+            title="barometro",
+            label="barometro",
+        )
+        check(
+            "barometer.panels",
+            list(barometer_result.panels) == list(BAROMETER_PANELS),
+            str(barometer_result.panels),
+        )
+        check(
+            "barometer.selected",
+            _attribute(barometer_dashboard, "data-selected") == "barometer_debug",
+            str(_attribute(barometer_dashboard, "data-selected")),
+        )
+        barometer_text = barometer_dashboard.read_text(
+            encoding="utf-8", errors="replace"
+        )
+        for panel in barometer_result.panels:
+            check(f"barometer.title.{panel}", PANEL_TITLES[panel] in barometer_text)
+        check(
+            "barometer.blocks",
+            _attribute(barometer_dashboard, "data-blocks")
+            == "barometer,barometer_debug",
+        )
 
     if failures:
         print(f"plot_debug_dashboard self-test: FAIL ({cases - len(failures)}/{cases})")

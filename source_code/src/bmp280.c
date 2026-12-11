@@ -3,13 +3,12 @@
 #include <stdio.h>
 
 #include "delay.h"
-#include "sram.h"
 #include "setup.h"
+#include "sram.h"
 
 #define BMP280_STATUS_IM_UPDATE 0x01
 #define BMP280_ADC_INVALID 0x80000
 
-/* Límites de cordura de la muestra compensada (ROADMAP §5.5). */
 #define BMP280_TEMP_MIN_CENTI (-4000)
 #define BMP280_TEMP_MAX_CENTI 8500
 #define BMP280_PRESSURE_MIN_PA 30000.0f
@@ -28,7 +27,7 @@ typedef struct {
   int16_t p7;
   int16_t p8;
   int16_t p9;
-} bmp280_calib_t;
+} bmp280_calibration_t;
 
 static bool initialized = false;
 static bool has_sample_flag = false;
@@ -39,9 +38,8 @@ static volatile int32_t raw_temperature = 0;
 static volatile int32_t raw_pressure = 0;
 static volatile uint32_t spi_cycles = 0;
 static volatile uint32_t update_cycles = 0;
+static volatile uint32_t sample_seq = 0;
 
-/* Valores compensados y derivados: se calculan en el slot y los getters solo
- * leen. No hay snapshot coherente entre campos (ROADMAP §5.2). */
 static volatile int32_t t_fine = 0;
 static volatile float temperature_c = 0.0f;
 static volatile float pressure_pa = 0.0f;
@@ -50,7 +48,6 @@ static volatile float delta_pa = 0.0f;
 static volatile float delta_mmh2o = 0.0f;
 static volatile float suction_grams = 0.0f;
 
-/* Baseline automático (RAM, una vez al arrancar) y cero manual one-shot. */
 static volatile bool has_baseline_flag = false;
 static volatile bool zero_pending = false;
 static volatile float ambient_pa = 0.0f;
@@ -58,7 +55,7 @@ static uint32_t baseline_start_ms = 0;
 static uint8_t baseline_count = 0;
 static uint64_t baseline_sum_q24_8 = 0;
 
-static bmp280_calib_t calibration;
+static bmp280_calibration_t calibration;
 
 /* Guarda/restaura PRIMASK (mismo patrón que src/sram.c:99-110). */
 static inline uint32_t bmp280_irq_save(void) {
@@ -82,8 +79,6 @@ static void bmp280_deselect(void) {
   gpio_set(GPIOB, GPIO15);
 }
 
-/* Transacciones SPI sin protección: el llamador ya está en sección crítica o
- * dentro del ISR del SysTick (los slots no se preemptan). */
 static uint8_t bmp280_read_reg_raw(uint8_t reg) {
   bmp280_select();
   spi_xfer(SPI3, reg | 0x80);
@@ -108,9 +103,6 @@ static void bmp280_read_burst_raw(uint8_t reg, uint8_t *buffer, uint8_t length) 
   bmp280_deselect();
 }
 
-/* Acceso desde thread mode: cada transacción va a velocidad lenta y vuelve a
- * fast con las interrupciones enmascaradas (PRIMASK). Las esperas del init se
- * hacen fuera, con `initialized` a false para que el slot no toque el BMP. */
 static uint8_t bmp280_read_reg_locked(uint8_t reg) {
   uint32_t primask = bmp280_irq_save();
   spi_set_baudrate_slow();
@@ -159,17 +151,9 @@ static void bmp280_parse_calibration(const uint8_t *buffer) {
   calibration.p9 = bmp280_decode_le16(&buffer[22]);
 }
 
-/* Compensación integer Bosch (BST-BMP280-DS001-26 §3.11.3).
- * Temperatura en 0,01 °C y actualiza t_fine; presión en Q24.8. */
 static int32_t bmp280_compensate_temperature(int32_t adc_t) {
-  int32_t var1 = ((((adc_t >> 3) - ((int32_t)calibration.t1 << 1))) *
-                  ((int32_t)calibration.t2)) >>
-                 11;
-  int32_t var2 = (((((adc_t >> 4) - ((int32_t)calibration.t1)) *
-                    ((adc_t >> 4) - ((int32_t)calibration.t1))) >>
-                   12) *
-                  ((int32_t)calibration.t3)) >>
-                 14;
+  int32_t var1 = ((((adc_t >> 3) - ((int32_t)calibration.t1 << 1))) * ((int32_t)calibration.t2)) >> 11;
+  int32_t var2 = (((((adc_t >> 4) - ((int32_t)calibration.t1)) * ((adc_t >> 4) - ((int32_t)calibration.t1))) >> 12) * ((int32_t)calibration.t3)) >> 14;
   t_fine = var1 + var2;
   return (t_fine * 5 + 128) >> 8;
 }
@@ -179,8 +163,7 @@ static uint32_t bmp280_compensate_pressure(int32_t adc_p) {
   int64_t var2 = var1 * var1 * (int64_t)calibration.p6;
   var2 = var2 + ((var1 * (int64_t)calibration.p5) << 17);
   var2 = var2 + (((int64_t)calibration.p4) << 35);
-  var1 = ((var1 * var1 * (int64_t)calibration.p3) >> 8) +
-         ((var1 * (int64_t)calibration.p2) << 12);
+  var1 = ((var1 * var1 * (int64_t)calibration.p3) >> 8) + ((var1 * (int64_t)calibration.p2) << 12);
   var1 = (((((int64_t)1) << 47) + var1) * ((int64_t)calibration.p1)) >> 33;
 
   if (var1 == 0) {
@@ -199,9 +182,7 @@ static void bmp280_update_derived(float p_pa) {
   if (has_baseline_flag) {
     delta_pa = ambient_pa - p_pa;
     delta_mmh2o = delta_pa / BMP280_PA_PER_MMH2O;
-    /* D15: la conversión a gramos usa el área efectiva calibrada. */
-    suction_grams = delta_pa * (BMP280_SUCTION_AREA_EFFECTIVE_CM2 * 1e-4f) /
-                    BMP280_GRAVITY_M_S2 * 1000.0f;
+    suction_grams = delta_pa * (BMP280_SUCTION_AREA_EFFECTIVE_CM2 * 1e-4f) / BMP280_GRAVITY_M_S2 * 1000.0f;
   } else {
     delta_pa = 0.0f;
     delta_mmh2o = 0.0f;
@@ -218,6 +199,7 @@ bool bmp280_init(void) {
   raw_pressure = 0;
   spi_cycles = 0;
   update_cycles = 0;
+  sample_seq = 0;
   t_fine = 0;
   temperature_c = 0.0f;
   pressure_pa = 0.0f;
@@ -276,8 +258,7 @@ bool bmp280_init(void) {
   baseline_start_ms = get_clock_ticks();
   initialized = true;
 
-  printf("BMP CFG mode=normal osrs_t=2 osrs_p=16 iir=4 read_hz=20 divider=%u "
-         "area_cm2=%.2f area_nom_cm2=%.2f area_eff_cm2=%.4f\n",
+  printf("BMP CFG mode=normal osrs_t=2 osrs_p=16 iir=4 read_hz=20 divider=%u area_cm2=%.2f area_nom_cm2=%.2f area_eff_cm2=%.4f\n",
          (unsigned int)BMP280_READ_DIVIDER,
          (double)BMP280_SUCTION_AREA_EFFECTIVE_CM2,
          (double)BMP280_SUCTION_AREA_NOMINAL_CM2,
@@ -322,6 +303,7 @@ void bmp280_update(void) {
       pressure_pa = p_pa;
       pressure_hpa = p_pa / 100.0f;
       has_sample_flag = true;
+      sample_seq++;
 
       if (zero_pending) {
         /* Cero solicitado antes de la primera muestra: se aplica aquí. */
@@ -329,10 +311,7 @@ void bmp280_update(void) {
         has_baseline_flag = true;
         zero_pending = false;
         baseline_count = 0;
-      } else if (!has_baseline_flag &&
-                 (uint32_t)(get_clock_ticks() - baseline_start_ms) >= BMP280_BASELINE_DELAY_MS) {
-        /* Baseline automático: media de las 8 primeras muestras válidas tras
-         * el asentamiento. Ventilador parado por construcción (arranque). */
+      } else if (!has_baseline_flag && (uint32_t)(get_clock_ticks() - baseline_start_ms) >= BMP280_BASELINE_DELAY_MS) {
         baseline_sum_q24_8 += p_q24_8;
         baseline_count++;
         if (baseline_count >= BMP280_BASELINE_SAMPLES) {
@@ -403,6 +382,30 @@ float bmp280_get_delta_mmh2o(void) {
 
 float bmp280_get_suction_grams(void) {
   return suction_grams;
+}
+
+float bmp280_get_ambient_pa(void) {
+  return ambient_pa;
+}
+
+uint8_t bmp280_get_flags(void) {
+  uint32_t primask = bmp280_irq_save();
+  uint8_t flags = 0;
+  if (has_sample_flag) {
+    flags |= BMP280_FLAG_HAS_SAMPLE;
+  }
+  if (has_baseline_flag) {
+    flags |= BMP280_FLAG_HAS_BASELINE;
+  }
+  if (zero_pending) {
+    flags |= BMP280_FLAG_ZERO_PENDING;
+  }
+  bmp280_irq_restore(primask);
+  return flags;
+}
+
+uint32_t bmp280_get_sample_seq(void) {
+  return sample_seq;
 }
 
 uint8_t bmp280_get_chip_id(void) {

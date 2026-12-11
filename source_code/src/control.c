@@ -1,5 +1,7 @@
 #include "control.h"
 
+#include "bmp280.h"
+
 static volatile bool race_started = false;
 static volatile uint32_t race_finish_ms = 0;
 
@@ -44,10 +46,11 @@ typedef struct {
   int32_t last_mm;
   int32_t acc_mm;
   bool armed;
-} log_trigger_t;
+} log_distance_trigger_t;
 
-static log_trigger_t control_log_trigger;
-static log_trigger_t odometry_log_trigger;
+static log_distance_trigger_t control_log_trigger;
+static log_distance_trigger_t odometry_log_trigger;
+static uint32_t barometer_last_seq;
 
 /**
  * @brief Convierte un valor de voltaje dado a su correspondiente PWM
@@ -137,7 +140,15 @@ static void log_odometry_sample(void) {
   sram_log(SRAM_TYPE_ODOMETRY, &log, sizeof(log));
 }
 
-/* ── Logs completos (perfil de depuración) ──────────────────────────────── */
+static void log_barometer_sample(void) {
+  barometer_log_t log = {
+      .temperature_c = bmp280_get_temperature_c(),
+      .pressure_pa = bmp280_get_pressure_pa(),
+      .suction_grams = bmp280_get_suction_grams(),
+      .fan_speed = (uint8_t)get_ideal_fan_speed(),
+  };
+  sram_log(SRAM_TYPE_BAROMETER, &log, sizeof(log));
+}
 
 static void log_control_debug_sample(void) {
   control_debug_log_t log = {
@@ -182,6 +193,21 @@ static void log_odometry_debug_sample(void) {
   sram_log(SRAM_TYPE_ODOMETRY_DEBUG, &log, sizeof(log));
 }
 
+static void log_barometer_debug_sample(void) {
+  barometer_debug_log_t log = {
+      .adc_p = bmp280_get_raw_pressure(),
+      .adc_t = bmp280_get_raw_temperature(),
+      .temperature_c = bmp280_get_temperature_c(),
+      .pressure_pa = bmp280_get_pressure_pa(),
+      .ambient_pa = bmp280_get_ambient_pa(),
+      .delta_pa = bmp280_get_delta_pa(),
+      .suction_grams = bmp280_get_suction_grams(),
+      .fan_speed = (uint8_t)get_ideal_fan_speed(),
+      .flags = bmp280_get_flags(),
+  };
+  sram_log(SRAM_TYPE_BAROMETER_DEBUG, &log, sizeof(log));
+}
+
 /**
  * @brief Comprueba si hay movimiento real en el robot
  *
@@ -198,7 +224,7 @@ static bool log_is_moving(void) {
  * @param trigger
  * @param distance_mm
  */
-static void log_trigger_reset(log_trigger_t *trigger, int32_t distance_mm) {
+static void log_distance_trigger_reset(log_distance_trigger_t *trigger, int32_t distance_mm) {
   trigger->last_mm = 0;
   trigger->acc_mm = distance_mm;
   trigger->armed = false;
@@ -217,7 +243,7 @@ static void log_trigger_reset(log_trigger_t *trigger, int32_t distance_mm) {
  * @return true
  * @return false
  */
-static bool log_trigger_update(log_trigger_t *trigger, int32_t now_mm, int32_t distance_mm) {
+static bool log_distance_trigger_update(log_distance_trigger_t *trigger, int32_t now_mm, int32_t distance_mm) {
   if (!trigger->armed) {
     if (!log_is_moving()) {
       return false;
@@ -256,7 +282,7 @@ static bool log_control(void) {
     return true;
   }
 
-  if (!log_trigger_update(&control_log_trigger, get_encoder_avg_millimeters(), get_log_distance_mm())) {
+  if (!log_distance_trigger_update(&control_log_trigger, get_encoder_avg_millimeters(), get_log_distance_mm())) {
     return false;
   }
   log_control_sample();
@@ -272,7 +298,7 @@ static bool log_control(void) {
 static bool log_odometry(void) {
   bool debug = is_log_debug_enabled();
 
-  if (!log_trigger_update(&odometry_log_trigger, get_encoder_avg_millimeters(), get_log_distance_mm())) {
+  if (!log_distance_trigger_update(&odometry_log_trigger, get_encoder_avg_millimeters(), get_log_distance_mm())) {
     return false;
   }
 
@@ -285,14 +311,44 @@ static bool log_odometry(void) {
 }
 
 /**
- * @brief Reinicia ambos triggers al estado inicial de la pista
+ * @brief Decide y emite el log de barometro cuando hay una muestra nueva.
+ *
+ * Usa el contador monotono bmp280_get_sample_seq(): no repite muestras ni
+ * salta ninguna, y no depende de un periodo temporal.
+ *
+ * @return true
+ * @return false
+ */
+static bool log_barometer(void) {
+  if (!is_race_started()) {
+    return false;
+  }
+
+  uint32_t seq = bmp280_get_sample_seq();
+  if (seq == barometer_last_seq) {
+    return false;
+  }
+  barometer_last_seq = seq;
+
+  if (is_log_debug_enabled()) {
+    log_barometer_debug_sample();
+  } else {
+    log_barometer_sample();
+  }
+  return true;
+}
+
+/**
+ * @brief Reinicia los triggers al estado inicial de la pista
  *
  */
 static void log_reset(void) {
   int32_t distance_mm = get_log_distance_mm();
 
-  log_trigger_reset(&control_log_trigger, distance_mm);
-  log_trigger_reset(&odometry_log_trigger, distance_mm);
+  log_distance_trigger_reset(&control_log_trigger, distance_mm);
+  log_distance_trigger_reset(&odometry_log_trigger, distance_mm);
+  /* El primer registro sera la siguiente muestra nueva, no una repetida. */
+  barometer_last_seq = bmp280_get_sample_seq();
 }
 
 /**
@@ -493,6 +549,7 @@ void control_loop(void) {
 
   log_control();
   log_odometry();
+  log_barometer();
 }
 
 void emergency_stop(void) {

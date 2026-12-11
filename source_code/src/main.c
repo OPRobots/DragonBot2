@@ -40,6 +40,7 @@ int main(void) {
           set_RGB_color(0, 0, 0);
           set_status_led(false);
           clear_info_leds();
+          bmp280_zero();
           configure_kinematics(menu_run_get_speed());
           delay(100);
 

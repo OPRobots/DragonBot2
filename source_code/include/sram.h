@@ -39,12 +39,14 @@ typedef uint8_t sram_record_type_t;
 enum {
   SRAM_TYPE_ANY = 0x00,
   SRAM_TYPE_CONTROL = 0x01,
-  SRAM_TYPE_ODOMETRY = 0x02,
-  SRAM_TYPE_YAW_STEP_DEBUG = 0x03,
+  SRAM_TYPE_CONTROL_DEBUG = 0x02,
+  SRAM_TYPE_ODOMETRY = 0x03,
   SRAM_TYPE_ODOMETRY_DEBUG = 0x04,
-  SRAM_TYPE_CONTROL_DEBUG = 0x05,
-  SRAM_TYPE_LOG_MACROARRAY = 0x06,
-  /* ── USER TYPES (0x07 – 0xFE) ── */
+  SRAM_TYPE_BAROMETER = 0x05,
+  SRAM_TYPE_BAROMETER_DEBUG = 0x06,
+  SRAM_TYPE_YAW_STEP_DEBUG = 0x07,
+  SRAM_TYPE_LOG_MACROARRAY = 0x08,
+  /* ── USER TYPES (0x09 – 0xFE) ── */
   SRAM_TYPE_INVALID = 0xFE,
 };
 
@@ -115,11 +117,31 @@ typedef struct __attribute__((packed)) {
   float var_theta;
 } odometry_debug_log_t;
 
-/* Test T1 (escalón de guiñada en el sitio): una muestra por ms. */
+typedef struct __attribute__((packed)) {
+  uint32_t timestamp_ms;
+  float temperature_c;
+  float pressure_pa;
+  float suction_grams;
+  uint8_t fan_speed;
+} barometer_log_t;
+
+typedef struct __attribute__((packed)) {
+  uint32_t timestamp_ms;
+  int32_t adc_p;
+  int32_t adc_t;
+  float temperature_c;
+  float pressure_pa;
+  float ambient_pa;
+  float delta_pa;
+  float suction_grams;
+  uint8_t fan_speed;
+  uint8_t flags;
+} barometer_debug_log_t;
+
 typedef struct __attribute__((packed)) {
   uint32_t timestamp_ms;
   uint16_t rep;
-  int16_t pwm; /* 0 en la base, YAW_STEP_DEBUG_PWM durante el escalón */
+  int16_t pwm;
   float gyro_rate;
 } yaw_step_debug_log_t;
 
@@ -163,6 +185,8 @@ typedef union {
   odometry_log_t odometry;
   control_debug_log_t control_debug;
   odometry_debug_log_t odometry_debug;
+  barometer_log_t barometer;
+  barometer_debug_log_t barometer_debug;
   yaw_step_debug_log_t yaw_step_debug;
   log_macroarray_t log_macroarray;
 } sram_log_t;

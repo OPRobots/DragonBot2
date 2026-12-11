@@ -56,20 +56,16 @@ static void handle_menu_config_value(void) {
       calibrate_from_config(valueConfig[modeConfig]);
       break;
     case MODE_DEBUG:
-      /* 1..9 -> LED 1..9; 10 -> LED E; 11 -> LEDs A..E (patrón distinto). */
       clear_info_leds();
-      if (valueConfig[modeConfig] >= 1 && valueConfig[modeConfig] <= 9) {
-        set_info_led((enum info_led)(valueConfig[modeConfig] - 1), true);
-      } else if (valueConfig[modeConfig] == 10) {
-        set_info_led(INFO_LED_E, true);
-      } else if (valueConfig[modeConfig] == 11) {
-        set_info_led(INFO_LED_A, true);
-        set_info_led(INFO_LED_B, true);
-        set_info_led(INFO_LED_C, true);
-        set_info_led(INFO_LED_D, true);
-        set_info_led(INFO_LED_E, true);
+      if (valueConfig[modeConfig] >= 1) {
+        if (valueConfig[modeConfig] <= 10) {
+          set_info_led((enum info_led)(valueConfig[modeConfig] - 1), true);
+        } else if (valueConfig[modeConfig] <= 15) {
+          set_info_led(INFO_LED_1, true);
+          set_info_led((enum info_led)(valueConfig[modeConfig] - 1 - 10 + 5), true);
+        }
+        debug_from_config(valueConfig[modeConfig]);
       }
-      debug_from_config(valueConfig[modeConfig]);
       break;
   }
 }

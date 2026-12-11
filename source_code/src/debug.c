@@ -2,8 +2,24 @@
 
 #include "bmp280.h"
 
-bool debug_enabled = false;
-uint32_t debug_last_print_ms = 0;
+static bool debug_enabled = false;
+static uint32_t debug_last_print_ms = 0;
+
+static bool fans_demo_active = false;
+static uint32_t fans_demo_start_ms = 0;
+static uint8_t fans_demo_fan = 0;
+
+static bool pressure_zero_active = false;
+static bool pressure_zero_done = false;
+static uint32_t pressure_zero_start_ms = 0;
+
+static const uint8_t pressure_sweep_levels[] = {0, 5, 10, 15, 20};
+#define PRESSURE_SWEEP_LEVEL_COUNT 5
+#define PRESSURE_SWEEP_LEVEL_MS 10000u
+static bool pressure_sweep_active = false;
+static bool pressure_sweep_done = false;
+static uint32_t pressure_sweep_start_ms = 0;
+static uint8_t pressure_sweep_level = 0;
 
 /**
  * @brief Imprime los valores de los sensores sin aplicar ninguna corrección
@@ -84,10 +100,6 @@ static void debug_motors(void) {
   }
 }
 
-static bool fans_demo_active = false;
-static uint32_t fans_demo_start_ms = 0;
-static uint8_t fans_demo_fan = 0;
-
 static void debug_fans_demo_stop(void) {
   if (!fans_demo_active) {
     return;
@@ -97,19 +109,6 @@ static void debug_fans_demo_stop(void) {
   set_fan_speed(0);
   printf("BMP OFF\n");
 }
-
-static bool pressure_zero_active = false;
-static bool pressure_zero_done = false;
-static uint32_t pressure_zero_start_ms = 0;
-
-/* Barrido F3: 0, 5, 10, 15, 20 %; 10 s por nivel (2 s rampa + 8 s estable). */
-static const uint8_t pressure_sweep_levels[] = {0, 5, 10, 15, 20};
-#define PRESSURE_SWEEP_LEVEL_COUNT 5
-#define PRESSURE_SWEEP_LEVEL_MS 10000u
-static bool pressure_sweep_active = false;
-static bool pressure_sweep_done = false;
-static uint32_t pressure_sweep_start_ms = 0;
-static uint8_t pressure_sweep_level = 0;
 
 static void debug_pressure_zero_stop(void) {
   if (!pressure_zero_active) {
@@ -123,8 +122,6 @@ static void debug_pressure_zero_stop(void) {
 
 static void debug_pressure_sweep_stop(void) {
   bool was_active = pressure_sweep_active;
-  /* Al salir (también tras terminar) se limpia done/nivel para que volver a
-   * entrar repita el barrido sin power cycle. */
   pressure_sweep_active = false;
   pressure_sweep_done = false;
   pressure_sweep_level = 0;
@@ -135,7 +132,6 @@ static void debug_pressure_sweep_stop(void) {
   printf("BMP OFF\n");
 }
 
-/* Línea BMP común a demo, cero y barrido (formato ROADMAP §5.7). */
 static void debug_pressure_print_sample(uint32_t now, uint8_t fan) {
   if (!bmp280_has_sample()) {
     printf("BMP WAIT id=0x%02X\n", bmp280_get_chip_id());
@@ -158,11 +154,6 @@ static void debug_pressure_print_sample(uint32_t now, uint8_t fan) {
          (double)((float)bmp280_get_update_cycles() / cycles_per_us));
 }
 
-/**
- * @brief Demo de succión: 2 s a 0 % y después 20 % (máximo probado).
- *
- * Imprime la muestra a 20 Hz y deja el ventilador parado al salir.
- */
 static void debug_fans_demo(void) {
   uint32_t now = get_clock_ticks();
 
@@ -176,7 +167,6 @@ static void debug_fans_demo(void) {
   }
 
   if (fans_demo_fan == 0 && (now - fans_demo_start_ms) >= 2000u) {
-    /* Cero de demo: P_demo0 = última p_pa válida de los 2 s a fan=0. */
     bmp280_zero();
     printf("BMP ZERO src=demo t=%lu p_pa=%.2f base=%u\n", (unsigned long)now,
            (double)bmp280_get_pressure_pa(),
@@ -192,13 +182,6 @@ static void debug_fans_demo(void) {
   }
 }
 
-/**
- * @brief Re-cero manual one-shot (modo debug 10).
- *
- * Deja el ventilador parado, espera 1 s con una muestra válida, ejecuta
- * bmp280_zero() una vez e imprime BMP ZERO. Para repetirlo hay que salir y
- * volver a entrar en el modo.
- */
 static void debug_pressure_zero(void) {
   uint32_t now = get_clock_ticks();
 
@@ -220,14 +203,6 @@ static void debug_pressure_zero(void) {
   }
 }
 
-/**
- * @brief Barrido de succión 0–20 % (modo debug 11, F3).
- *
- * 10 s por nivel (2 s de rampa + 8 s estable). Al final del primer tramo 0 %
- * fija P_demo0 con bmp280_zero() y emite BMP ZERO src=sweep. Al terminar deja
- * el ventilador a 0 y el modo inerte: no repite el barrido hasta salir y volver
- * a entrar.
- */
 static void debug_pressure_sweep(void) {
   uint32_t now = get_clock_ticks();
 
@@ -251,7 +226,6 @@ static void debug_pressure_sweep(void) {
       break;
     }
     if (pressure_sweep_level == 0) {
-      /* P_demo0 = última p_pa del primer tramo 0 %. */
       bmp280_zero();
       printf("BMP ZERO src=sweep t=%lu p_pa=%.2f base=%u\n", (unsigned long)now,
              (double)bmp280_get_pressure_pa(),
@@ -315,6 +289,8 @@ void debug_from_config(uint8_t type) {
         sram_print_logs(SRAM_TYPE_CONTROL_DEBUG);
         sram_print_logs(SRAM_TYPE_ODOMETRY);
         sram_print_logs(SRAM_TYPE_ODOMETRY_DEBUG);
+        sram_print_logs(SRAM_TYPE_BAROMETER);
+        sram_print_logs(SRAM_TYPE_BAROMETER_DEBUG);
         sram_print_logs(SRAM_TYPE_LOG_MACROARRAY);
         debug_enabled = false;
         menu_config_reset_values();

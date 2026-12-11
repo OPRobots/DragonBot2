@@ -3,7 +3,8 @@
 
 Lee el stream serie o un fichero (raw o filtrado) y modela **todos** los bloques
 del volcado de ``main``: ``control``, ``control_debug``, ``odometry``,
-``odometry_debug``, ``macroarray``, ``yaw_step`` y ``other``, además de los
+``odometry_debug``, ``barometer``, ``barometer_debug``, ``macroarray``,
+``yaw_step`` y ``other``, además de los
 eventos ``robotracer`` y los metadatos ``# capture``/``# dump``/``# map``.
 
 No modifica ``tools/parse_odometry_log.py`` ni el overlay: es el parser del
@@ -34,10 +35,18 @@ FIXTURE = TOOLS_DIR / "fixtures" / "debug_stream.txt"
 
 CONTROL_FAMILY = "control"
 ODOMETRY_FAMILY = "odometry"
-FAMILIES = (CONTROL_FAMILY, ODOMETRY_FAMILY)
+BAROMETER_FAMILY = "barometer"
+FAMILIES = (CONTROL_FAMILY, ODOMETRY_FAMILY, BAROMETER_FAMILY)
 
 # D5: se prefiere el bloque debug sobre el light.
-RANK = {"control": 0, "control_debug": 1, "odometry": 0, "odometry_debug": 1}
+RANK = {
+    "control": 0,
+    "control_debug": 1,
+    "odometry": 0,
+    "odometry_debug": 1,
+    "barometer": 0,
+    "barometer_debug": 1,
+}
 
 # D6: prioridad de la fuente única de `line_offset`.
 LINE_OFFSET_PRIORITY = ("control_debug", "control", "odometry_debug", "odometry")
@@ -64,6 +73,11 @@ PANEL_ORDER = (
     "pwm",
     "slip-gyro",
     "heading",
+    "pressure",
+    "suction",
+    "fan",
+    "temperature",
+    "ambient",
 )
 
 
@@ -260,6 +274,21 @@ class DebugLog:
         if odometry is not None and odometry.has("angle"):
             names.append("heading")
 
+        barometer = self.select(BAROMETER_FAMILY)
+        if barometer is not None:
+            if barometer.has("pressure_pa"):
+                names.append("pressure")
+            if barometer.has("suction_grams"):
+                names.append("suction")
+            if barometer.has("fan_speed"):
+                names.append("fan")
+            if barometer.has("temperature_c"):
+                names.append("temperature")
+            if barometer.kind == "barometer_debug" and barometer.has(
+                "ambient_pa", "delta_pa"
+            ):
+                names.append("ambient")
+
         return [name for name in PANEL_ORDER if name in names]
 
     # ── Inventario ─────────────────────────────────────────────────────────
@@ -388,6 +417,10 @@ def classify_header(cols: Iterable[str]) -> Optional[str]:
     fields = {token for token in tokens if token}
     if {"rep", "pwm", "gyro_rate"} <= fields:
         return "yaw_step"
+    if {"adc_p", "ambient_pa"} <= fields:
+        return "barometer_debug"
+    if {"pressure_pa", "suction_grams"} <= fields:
+        return "barometer"
     if {"pwm_left", "pwm_right"} <= fields:
         return "control_debug"
     if {"target_linear_speed", "ideal_linear_speed"} <= fields and not (
@@ -411,6 +444,8 @@ def _family(kind: str) -> Optional[str]:
         return CONTROL_FAMILY
     if kind in ("odometry", "odometry_debug"):
         return ODOMETRY_FAMILY
+    if kind in ("barometer", "barometer_debug"):
+        return BAROMETER_FAMILY
     return None
 
 
@@ -951,6 +986,35 @@ def _selftest() -> int:
         "binary.no_discards",
         binary_log.discarded_lines == 0,
         str(binary_log.discarded_lines),
+    )
+
+    # 13) Barómetro ligero y debug: kinds, familia y paneles.
+    barometer = parse_stream(
+        [
+            "t,temperature_c,pressure_pa,suction_grams,fan_speed",
+            "0,25.0,101325.0,0.0,0",
+            "50,25.0,101320.0,1.5,20",
+            "t,adc_p,adc_t,temperature_c,pressure_pa,ambient_pa,"
+            "delta_pa,suction_grams,fan_speed,flags",
+            "0,1000,2000,25.0,101325.0,101325.0,0.0,0.0,0,3",
+            "50,1001,2001,25.0,101320.0,101325.0,5.0,1.9,20,3",
+        ]
+    )
+    check(
+        "barometer.kinds",
+        [block.kind for block in barometer.blocks]
+        == ["barometer", "barometer_debug"],
+        str([block.kind for block in barometer.blocks]),
+    )
+    check(
+        "barometer.select",
+        barometer.select(BAROMETER_FAMILY) is barometer.blocks[1],
+    )
+    check(
+        "barometer.panels",
+        barometer.panels()
+        == ["pressure", "suction", "fan", "temperature", "ambient"],
+        str(barometer.panels()),
     )
 
     if failures:

@@ -66,6 +66,8 @@ typedef char sram_static_assert_control[(sizeof(control_log_t) <= (SRAM_LOG_MAX_
 typedef char sram_static_assert_control_debug[(sizeof(control_debug_log_t) <= (SRAM_LOG_MAX_PAYLOAD)) ? 1 : -1];
 typedef char sram_static_assert_odometry[(sizeof(odometry_log_t) <= (SRAM_LOG_MAX_PAYLOAD)) ? 1 : -1];
 typedef char sram_static_assert_odometry_debug[(sizeof(odometry_debug_log_t) <= (SRAM_LOG_MAX_PAYLOAD)) ? 1 : -1];
+typedef char sram_static_assert_barometer[(sizeof(barometer_log_t) <= (SRAM_LOG_MAX_PAYLOAD)) ? 1 : -1];
+typedef char sram_static_assert_barometer_debug[(sizeof(barometer_debug_log_t) <= (SRAM_LOG_MAX_PAYLOAD)) ? 1 : -1];
 typedef char sram_static_assert_yaw_step_debug[(sizeof(yaw_step_debug_log_t) <= (SRAM_LOG_MAX_PAYLOAD)) ? 1 : -1];
 typedef char sram_static_assert_log_macroarray[(sizeof(log_macroarray_t) <= (SRAM_LOG_MAX_PAYLOAD)) ? 1 : -1];
 typedef char sram_static_assert_log_macroarray_fields[(LOG_MACROARRAY_FIELDS > 0) ? 1 : -1];
@@ -641,6 +643,10 @@ static int32_t sram_expected_payload_size(sram_record_type_t type) {
       return (int32_t)sizeof(odometry_log_t);
     case SRAM_TYPE_ODOMETRY_DEBUG:
       return (int32_t)sizeof(odometry_debug_log_t);
+    case SRAM_TYPE_BAROMETER:
+      return (int32_t)sizeof(barometer_log_t);
+    case SRAM_TYPE_BAROMETER_DEBUG:
+      return (int32_t)sizeof(barometer_debug_log_t);
     case SRAM_TYPE_YAW_STEP_DEBUG:
       return (int32_t)sizeof(yaw_step_debug_log_t);
     case SRAM_TYPE_LOG_MACROARRAY:
@@ -696,6 +702,8 @@ static bool sram_debug_test_direct(uint32_t records) {
       SRAM_TYPE_CONTROL_DEBUG,
       SRAM_TYPE_ODOMETRY,
       SRAM_TYPE_ODOMETRY_DEBUG,
+      SRAM_TYPE_BAROMETER,
+      SRAM_TYPE_BAROMETER_DEBUG,
       SRAM_TYPE_LOG_MACROARRAY,
   };
   const uint32_t num_test_types = (uint32_t)(sizeof(test_types) / sizeof(test_types[0]));
@@ -967,6 +975,37 @@ static bool sram_print_log_macroarray(bool print_labels, const void *data, uint1
   return true;
 }
 
+static bool sram_print_barometer_log(bool print_labels, const void *data, uint16_t size) {
+  if (size != sizeof(barometer_log_t)) {
+    printf("ERROR  [barometer size mismatch %u vs %u]\n", size, (uint16_t)sizeof(barometer_log_t));
+    return false;
+  }
+  const barometer_log_t *log = (const barometer_log_t *)data;
+  if (print_labels) {
+    printf("t,temperature_c,pressure_pa,suction_grams,fan_speed\n");
+  }
+
+  printf("%ld,%.2f,%.2f,%.3f,%d\n", (long)log->timestamp_ms, log->temperature_c, log->pressure_pa,
+         log->suction_grams, (int)log->fan_speed);
+  return true;
+}
+
+static bool sram_print_barometer_debug_log(bool print_labels, const void *data, uint16_t size) {
+  if (size != sizeof(barometer_debug_log_t)) {
+    printf("ERROR  [barometer debug size mismatch %u vs %u]\n", size, (uint16_t)sizeof(barometer_debug_log_t));
+    return false;
+  }
+  const barometer_debug_log_t *log = (const barometer_debug_log_t *)data;
+  if (print_labels) {
+    printf("t,adc_p,adc_t,temperature_c,pressure_pa,ambient_pa,delta_pa,suction_grams,fan_speed,flags\n");
+  }
+
+  printf("%ld,%ld,%ld,%.2f,%.2f,%.2f,%.2f,%.3f,%d,%u\n", (long)log->timestamp_ms, (long)log->adc_p,
+         (long)log->adc_t, log->temperature_c, log->pressure_pa, log->ambient_pa, log->delta_pa,
+         log->suction_grams, (int)log->fan_speed, (unsigned int)log->flags);
+  return true;
+}
+
 static bool sram_print_yaw_step_debug_log(bool print_labels, const void *data, uint16_t size) {
   if (size != sizeof(yaw_step_debug_log_t)) {
     printf("ERROR  [yawstep debug size mismatch %u vs %u]\n", size, (uint16_t)sizeof(yaw_step_debug_log_t));
@@ -1016,6 +1055,12 @@ void sram_print_logs(sram_record_type_t type) {
         break;
       case SRAM_TYPE_ODOMETRY_DEBUG:
         printed = sram_print_odometry_debug_log(print_labels, &buffer.odometry_debug, stored_size);
+        break;
+      case SRAM_TYPE_BAROMETER:
+        printed = sram_print_barometer_log(print_labels, &buffer.barometer, stored_size);
+        break;
+      case SRAM_TYPE_BAROMETER_DEBUG:
+        printed = sram_print_barometer_debug_log(print_labels, &buffer.barometer_debug, stored_size);
         break;
       case SRAM_TYPE_YAW_STEP_DEBUG:
         printed = sram_print_yaw_step_debug_log(print_labels, &buffer.yaw_step_debug, stored_size);
