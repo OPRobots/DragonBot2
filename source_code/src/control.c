@@ -320,7 +320,7 @@ static bool log_odometry(void) {
  * @return false
  */
 static bool log_barometer(void) {
-  if (!is_race_started()) {
+  if (!log_is_moving()) {
     return false;
   }
 
