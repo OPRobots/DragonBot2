@@ -33,31 +33,38 @@ static enum robotracer_phase robotracer_get_phase(void) {
   return current_phase;
 }
 
+static void robotracer_close_sector(void){
+  // TODO: check sector type from last odometry stack avg
+  // TODO: add new sector to stack
+  // TODO: update current odometry stack index
+}
+
 static void robotracer_start_map(void) {
   set_RGB_color(0, 0, 100);
-  // reset all odometry and whatnot
-  // start first sector
+  odometry_reset();
+  sram_format(); // TODO: check if this is safe to call here
+  // TODO: start first sector
 }
 
 static void robotracer_end_map(void) {
   set_RGB_color(0, 0, 100);
-  // close last sector
+  robotracer_close_sector();
 }
 
 static void robotracer_map(void) {
   if (get_encoder_avg_millimeters() - last_robotracer_map_mm >= RT_MAP_STEP_MM) {
 
-    if (!is_mark_sensor_right()) {
-      if (is_mark_sensor_left()) {
-        set_RGB_color(100, 0, 0);
+    // TODO: add odometry info to stack
 
-        // TODO: map
-
-      } else {
-        set_RGB_color(0, 0, 0);
-      }
-    }
     last_robotracer_map_mm = get_encoder_avg_millimeters();
+  }
+  if (is_mark_sensor_left()) {
+    set_RGB_color(100, 0, 0);
+    if (robotracer_mark_left_rising()) {
+      robotracer_close_sector();
+    }
+  } else {
+    set_RGB_color(0, 0, 0);
   }
 }
 
@@ -130,7 +137,7 @@ void robotracer_loop(void) {
     case RT_ENDED:
       delay(500);
       set_target_fan_speed(0, 0);
-      // robotracer_map_process();
+      robotracer_save_map();
       set_race_started(false);
       break;
     default:
