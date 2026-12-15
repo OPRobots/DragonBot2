@@ -1,0 +1,58 @@
+# S2 — debug_dashboard F2 revalidación desde raw (exotic)
+# fecha: 2026-12-15T17:44:46+01:00
+# commit: 43f0b1f
+# fuente: raw=evidence/dashboard/rtmap/F2/S2/exotic-20261215-164454-raw.txt
+# nota: captura original interrumpida solo en el render --split (rc=130); raw conservado y revalidado sin recapturar.
+# set vigente: 17 paneles (3 RTMAP: map, profile, table; sin rtmap-sectors-bars), 17 SVG split.
+# overlay quality=fail aceptado por el usuario como waiver (odometria sin afinar, arranque/parada START/END); S2 dashboard pass.
+# heading_mismatch = bug de firmware aparte (src/robotracer_map.c:198, escala 10x); no se corrige aqui.
+$ python3 tools/robotracer_overlay.py --from-file evidence/dashboard/rtmap/F2/S2/exotic-20261215-164454-raw.txt --track exotic --split --png --output-dir evidence/dashboard/rtmap/F2/S2
+## stdout
+# overlay,status=ok,track=exotic,stop=eof,rows=1941,quality=fail,dashboard=evidence/dashboard/rtmap/F2/S2/exotic-20261215-174446-dashboard.svg,dashboard_png=evidence/dashboard/rtmap/F2/S2/exotic-20261215-174446-dashboard.png,split=evidence/dashboard/rtmap/F2/S2/exotic-20261215-174446-panels,txt=evidence/dashboard/rtmap/F2/S2/exotic-20261215-174446.txt,overlay=evidence/dashboard/rtmap/F2/S2/exotic-20261215-174446-overlay.svg,plot=-
+## stderr
+# overlay,status=reading,file=evidence/dashboard/rtmap/F2/S2/exotic-20261215-164454-raw.txt
+# overlay,status=receiving,lines=500,bytes=36801,rows=0
+# overlay,status=receiving,lines=1000,bytes=73897,rows=0
+# overlay,status=receiving,lines=1500,bytes=109762,rows=0
+# overlay,status=receiving,lines=2000,bytes=146534,rows=0
+# overlay,status=receiving,lines=2500,bytes=183402,rows=0
+# overlay,status=receiving,lines=3000,bytes=219748,rows=0
+# overlay,status=receiving,lines=3500,bytes=255470,rows=0
+# overlay,status=receiving,lines=4000,bytes=291713,rows=0
+# overlay,status=receiving,lines=4500,bytes=328581,rows=0
+# overlay,status=receiving,lines=5000,bytes=367944,rows=61
+# overlay,status=receiving,lines=5500,bytes=432188,rows=561
+# overlay,status=receiving,lines=6000,bytes=497239,rows=1061
+# overlay,status=receiving,lines=6500,bytes=562283,rows=1561
+# overlay,status=receiving,lines=7000,bytes=621068,rows=1941
+# overlay,status=receiving,lines=7500,bytes=641391,rows=1941
+# overlay,status=captured,stop=eof,lines=7930,bytes=659190,rows=1941
+# overlay,status=rendering
+# dashboard,stage=combined
+# dashboard,stage=split,panel=1/17,name=pose
+# dashboard,stage=split,panel=2/17,name=linear-speed
+# dashboard,stage=split,panel=3/17,name=wheel-speed
+# dashboard,stage=split,panel=4/17,name=angular-speed
+# dashboard,stage=split,panel=5/17,name=line-offset
+# dashboard,stage=split,panel=6/17,name=battery
+# dashboard,stage=split,panel=7/17,name=pwm
+# dashboard,stage=split,panel=8/17,name=slip-gyro
+# dashboard,stage=split,panel=9/17,name=heading
+# dashboard,stage=split,panel=10/17,name=pressure
+# dashboard,stage=split,panel=11/17,name=suction
+# dashboard,stage=split,panel=12/17,name=fan
+# dashboard,stage=split,panel=13/17,name=temperature
+# dashboard,stage=split,panel=14/17,name=ambient
+# dashboard,stage=split,panel=15/17,name=rtmap-map
+# dashboard,stage=split,panel=16/17,name=rtmap-profile
+# dashboard,stage=split,panel=17/17,name=rtmap-sectors-table
+# dashboard,stage=done
+# overlay,status=done
+## rc=0
+## git status --short (inicio)
+
+## verify
+$ python3 tools/robotracer_overlay.py --verify-artifacts evidence/dashboard/rtmap/F2/S2/exotic-20261215-174446.txt evidence/dashboard/rtmap/F2/S2/exotic-20261215-174446-overlay.svg --min-rows 100 --dashboard evidence/dashboard/rtmap/F2/S2/exotic-20261215-174446-dashboard.svg --split-dir evidence/dashboard/rtmap/F2/S2/exotic-20261215-174446-panels --png
+VERIFY: PASS (50 checks, rows=1941, txt=evidence/dashboard/rtmap/F2/S2/exotic-20261215-174446.txt, overlay=evidence/dashboard/rtmap/F2/S2/exotic-20261215-174446-overlay.svg, plot=-)
+## verify rc=0
+## result=PASS

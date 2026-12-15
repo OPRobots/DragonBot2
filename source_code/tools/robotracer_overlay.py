@@ -113,6 +113,8 @@ class OverlayFilter:
             return False
         self.raw.append(line)
         self.lines += 1
+        if debug_log.is_rtmap_line(line):
+            return False
 
         if not self.started:
             index = line.find("# dump,begin")
@@ -570,6 +572,7 @@ def verify_artifacts(
     dashboard: Optional[Path] = None,
     split_dir: Optional[Path] = None,
     png: bool = False,
+    png_split: bool = False,
 ) -> tuple[bool, list[str]]:
     failures: list[str] = []
     checks = 0
@@ -1069,6 +1072,35 @@ def verify_artifacts(
         selected = [kind for kind in attributes.get("data-selected", "").split(",") if kind]
         decimation = attributes.get("data-decimation", "")
         points_value = _parse_numbers(attributes.get("data-points") or "")
+        rtmap_attr = attributes.get("data-rtmap", "absent")
+        rtmap_panels_attr = [
+            panel
+            for panel in attributes.get("data-rtmap-panels", "").split(",")
+            if panel and panel != "-"
+        ]
+        rtmap_panels_in_data = [panel for panel in panels if panel.startswith("rtmap-")]
+        rtmap_points_value = _parse_numbers(attributes.get("data-rtmap-points") or "")
+        rtmap_sectors_value = _parse_numbers(attributes.get("data-rtmap-sectors") or "")
+        rtmap_table_value = _parse_numbers(attributes.get("data-rtmap-table-rows") or "")
+        rtmap_warnings_attr = attributes.get("data-rtmap-warnings", "-")
+        rtmap_attrs_ok = (
+            rtmap_attr in {"valid", "invalid", "empty", "absent"}
+            and (rtmap_attr == "valid" or not rtmap_panels_in_data)
+            and (
+                rtmap_attr != "valid"
+                or (
+                    bool(rtmap_panels_attr)
+                    and set(rtmap_panels_attr) == set(rtmap_panels_in_data)
+                    and rtmap_points_value is not None
+                    and len(rtmap_points_value) == 1
+                    and rtmap_sectors_value is not None
+                    and len(rtmap_sectors_value) == 1
+                    and rtmap_table_value is not None
+                    and len(rtmap_table_value) == 1
+                    and attributes.get("data-rtmap-warnings") is not None
+                )
+            )
+        )
         check(
             "dashboard.attrs",
             attributes.get("data-dashboard") == "1"
@@ -1082,7 +1114,8 @@ def verify_artifacts(
             and bool(selected)
             and bool(decimation)
             and points_value is not None
-            and len(points_value) == 1,
+            and len(points_value) == 1
+            and rtmap_attrs_ok,
             str(attributes.get("data-panels")),
         )
         text_values = (
@@ -1158,7 +1191,7 @@ def verify_artifacts(
         check(
             "dashboard.secondary_axis",
             attributes.get("data-secondary-axis") == "none"
-            and "distancia (m)" not in dashboard_text,
+            and (rtmap_attr == "valid" or "distancia (m)" not in dashboard_text),
         )
 
         decimation_ok = "Decimación" in dashboard_text
@@ -1184,6 +1217,166 @@ def verify_artifacts(
                 and png_path.read_bytes()[25] == 2,
             )
 
+        if rtmap_attr == "valid":
+            rt_panels_present = [
+                panel for panel in plot_debug_dashboard.RTMAP_PANELS if panel in panels
+            ]
+            rt_points = int(rtmap_points_value[0]) if rtmap_points_value else -1
+            rt_sectors = int(rtmap_sectors_value[0]) if rtmap_sectors_value else -1
+            rt_table_rows = int(rtmap_table_value[0]) if rtmap_table_value else -1
+            rt_expected_panels = ["rtmap-map", "rtmap-profile"]
+            if rt_sectors > 0:
+                rt_expected_panels.append("rtmap-sectors-table")
+            check(
+                "rtmap.status",
+                attributes.get("data-rtmap") == "valid"
+                and rt_points >= 0
+                and rt_sectors >= 0
+                and rt_table_rows == min(rt_sectors, plot_debug_dashboard.RTMAP_TABLE_MAX_ROWS)
+                and rtmap_warnings_attr is not None
+                and set(rtmap_panels_attr) == set(rt_panels_present)
+                and set(rt_panels_present) == set(rt_expected_panels),
+                str(attributes.get("data-rtmap-panels")),
+            )
+            summary_text = "\n".join(text_values)
+            summary_ok = all(
+                token in summary_text
+                for token in (
+                    "RTMAP: valid=1",
+                    "gen=",
+                    "pts",
+                    "sectores",
+                    " m",
+                    "°",
+                    "Δ",
+                    "flags 0x",
+                    "wheel_scale/sep=",
+                )
+            )
+            if rtmap_warnings_attr not in ("-", ""):
+                summary_ok = summary_ok and "Avisos:" in summary_text
+            check("rtmap.summary", summary_ok, summary_text[:160])
+
+            def _rt_split_values(name: str):
+                if split_dir is None:
+                    return None
+                path = split_dir / f"{name}.svg"
+                if not path.exists():
+                    return None
+                try:
+                    root = ET.parse(path).getroot()
+                except (ET.ParseError, OSError):
+                    return None
+                return {
+                    (element.text or "").strip()
+                    for element in root.iter()
+                    if _tag(element) == "text"
+                }
+
+            section_title = plot_debug_dashboard.RTMAP_SECTION_TITLE
+            rtmap_titles_ok = section_title in text_values and all(
+                plot_debug_dashboard.PANEL_TITLES[panel] in text_values
+                and panel in panels
+                for panel in rt_expected_panels
+            )
+            if split_dir is not None:
+                for rt_panel in rt_expected_panels:
+                    svg_path = split_dir / f"{rt_panel}.svg"
+                    rtmap_titles_ok = rtmap_titles_ok and svg_path.exists()
+                    if png_split:
+                        rtmap_titles_ok = rtmap_titles_ok and svg_path.with_suffix(".png").exists()
+            check("rtmap.panels", rtmap_titles_ok)
+
+            map_values = _rt_split_values("rtmap-map") if split_dir is not None else None
+            map_ok = (
+                "x (mm)" in text_values
+                and "y (mm)" in text_values
+                and any("inicio" in value for value in text_values)
+                and any("fin" in value for value in text_values)
+            )
+            if rt_sectors > 0:
+                map_ok = map_ok and any(
+                    any(token in value for token in ("RECTA", "IZQUIERDA", "DERECHA"))
+                    for value in text_values
+                )
+            if map_values is not None:
+                map_ok = (
+                    map_ok
+                    and "x (mm)" in map_values
+                    and "y (mm)" in map_values
+                    and any("inicio" in value for value in map_values)
+                    and any("fin" in value for value in map_values)
+                )
+                if rt_sectors > 0:
+                    map_ok = map_ok and any(
+                        any(token in value for token in ("RECTA", "IZQUIERDA", "DERECHA"))
+                        for value in map_values
+                    )
+            check("rtmap.map", map_ok)
+
+            profile_values = _rt_split_values("rtmap-profile") if split_dir is not None else None
+            profile_ok = all(
+                token in text_values
+                for token in ("distancia (m)", "omega (rad/s)", "theta (deg)")
+            )
+            if profile_values is not None:
+                profile_ok = profile_ok and all(
+                    token in profile_values
+                    for token in ("distancia (m)", "omega (rad/s)", "theta (deg)")
+                )
+                profile_ok = (
+                    profile_ok
+                    and "↓" in "\n".join(profile_values)
+                    and "↑" in "\n".join(profile_values)
+                )
+            check("rtmap.profile", profile_ok)
+
+            table_values = _rt_split_values("rtmap-sectors-table") if split_dir is not None else None
+            table_tokens = (
+                "Tipo",
+                "Entrada (m)",
+                "L (mm)",
+                "R (mm)",
+                "Δθ (°)",
+                "ω̄ (rad/s)",
+                "Slip",
+                "Muestras",
+            )
+            if rt_sectors > 0:
+                table_ok = all(token in text_values for token in table_tokens)
+                if rt_sectors > plot_debug_dashboard.RTMAP_TABLE_MAX_ROWS:
+                    table_ok = (
+                        table_ok
+                        and rt_table_rows == plot_debug_dashboard.RTMAP_TABLE_MAX_ROWS
+                        and any("…" in value and "más" in value for value in text_values)
+                    )
+                if table_values is not None:
+                    table_ok = table_ok and all(token in table_values for token in table_tokens)
+                    table_ok = table_ok and not any(
+                        "…" in value and "más" in value for value in table_values
+                    )
+            else:
+                table_ok = "rtmap-sectors-table" not in panels and rt_table_rows == 0
+                if split_dir is not None:
+                    table_ok = table_ok and not (split_dir / "rtmap-sectors-table.svg").exists()
+            check("rtmap.sectors_table", table_ok)
+
+            check(
+                "rtmap.warnings",
+                rtmap_warnings_attr in ("-", "")
+                or "Avisos:" in dashboard_text,
+            )
+            check("rtmap.no_nan", not _has_nan(dashboard_text))
+            rt_size_ok = dashboard.stat().st_size <= max_dashboard_bytes
+            if split_dir is not None:
+                for rt_panel in rt_expected_panels:
+                    svg_path = split_dir / f"{rt_panel}.svg"
+                    rt_size_ok = rt_size_ok and svg_path.exists() and svg_path.stat().st_size > 0
+                    if png_split:
+                        png_rt = svg_path.with_suffix(".png")
+                        rt_size_ok = rt_size_ok and png_rt.exists() and png_rt.stat().st_size > 0
+            check("rtmap.size", rt_size_ok)
+
     if split_dir is not None:
         split_ok = split_dir.is_dir()
         if split_ok:
@@ -1206,7 +1399,15 @@ def verify_artifacts(
                 if split_root is not None
                 else set()
             )
-            axis_label = "x (mm)" if panel == "pose" else "t (s)"
+            if panel in ("pose", "rtmap-map"):
+                axis_label = "x (mm)"
+            elif panel == "rtmap-profile":
+                axis_label = "distancia (m)"
+            elif panel == "rtmap-sectors-table":
+                axis_label = None
+            else:
+                axis_label = "t (s)"
+            is_rtmap_panel = panel in plot_debug_dashboard.RTMAP_PANELS
             split_svg_ok = (
                 split_svg_ok
                 and split_parses
@@ -1223,13 +1424,12 @@ def verify_artifacts(
                     split_root.get("data-title", "") if split_root is not None else ""
                 ).startswith("Debug Dashboard:")
                 and panel_titles.get(panel, "") in split_values
-                and axis_label in split_values
-                and "distancia (m)" not in split_text
-                and "↓" in split_text
-                and "↑" in split_text
+                and (axis_label is None or axis_label in split_values)
+                and (is_rtmap_panel or "distancia (m)" not in split_text)
+                and (is_rtmap_panel or ("↓" in split_text and "↑" in split_text))
                 and not _has_nan(split_text)
             )
-            if png:
+            if png_split:
                 png_panel = path.with_suffix(".png")
                 split_png_ok = (
                     split_png_ok
@@ -1237,7 +1437,7 @@ def verify_artifacts(
                     and png_panel.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
                 )
         check("split.svg", split_svg_ok)
-        if png:
+        if png_split:
             check("split.png", split_png_ok)
 
     if failures:
@@ -1768,7 +1968,7 @@ def _selftest() -> int:
         else:
             check("cli.full.verify", False, "faltan artefactos")
 
-        # CLI: --split --png -> dashboard + 9 paneles SVG/PNG.
+        # CLI: --split --png -> dashboard combinado + PNG + 9 SVG de split (sin PNG por panel).
         split_dir_out = out / "cli-split"
         split_rc, split_summary, _split_err = run_cli(
             [
@@ -1801,7 +2001,7 @@ def _selftest() -> int:
             check(
                 "cli.split.count",
                 len(list(split_panels_dir.glob("*.svg"))) == 9
-                and len(list(split_panels_dir.glob("*.png"))) == 9,
+                and len(list(split_panels_dir.glob("*.png"))) == 0,
                 str(split_panels_dir),
             )
             ok, detail = verify_artifacts(
@@ -1875,6 +2075,7 @@ def _selftest() -> int:
         )
         check("cli.filtered.rc", filtered_rc == 0, str(filtered_rc))
         check("cli.filtered.warn", "filtered_input" in filtered_err, filtered_err)
+        check("cli.filtered.rtmap_warn", "rtmap_absent" in filtered_err, filtered_err)
         filtered_dashboard = summary_path(filtered_summary, "dashboard", optional=True)
         filtered_panels = (
             re.search(
@@ -2039,7 +2240,7 @@ def _selftest() -> int:
             shutil.copytree(split_panels_dir, no_png_dir)
             for png_file in no_png_dir.glob("*.png"):
                 png_file.unlink()
-            ok, _ = verify_artifacts(
+            ok, detail = verify_artifacts(
                 split_txt,
                 split_overlay,
                 None,
@@ -2049,10 +2250,64 @@ def _selftest() -> int:
                 split_dir=no_png_dir,
                 png=True,
             )
-            check("verify.rejects_split_png", not ok)
+            check("verify.accepts_split_without_png", ok, "; ".join(detail))
+            ok, _ = verify_artifacts(
+                split_txt,
+                split_overlay,
+                None,
+                2,
+                report=False,
+                dashboard=split_dashboard,
+                split_dir=no_png_dir,
+                png=True,
+                png_split=True,
+            )
+            check("verify.rejects_split_png_split", not ok)
+
+            fake_png_dir = out / "split-fakepng"
+            shutil.copytree(no_png_dir, fake_png_dir)
+            dashboard_png_path = (
+                split_dashboard.with_suffix(".png") if split_dashboard else None
+            )
+            if dashboard_png_path is not None and dashboard_png_path.exists():
+                for svg_file in fake_png_dir.glob("*.svg"):
+                    shutil.copyfile(
+                        dashboard_png_path, fake_png_dir / f"{svg_file.stem}.png"
+                    )
+                ok, detail = verify_artifacts(
+                    split_txt,
+                    split_overlay,
+                    None,
+                    2,
+                    report=False,
+                    dashboard=split_dashboard,
+                    split_dir=fake_png_dir,
+                    png=True,
+                    png_split=True,
+                )
+                check("verify.accepts_split_png_split", ok, "; ".join(detail))
+                (fake_png_dir / "heading.png").unlink()
+                ok, _ = verify_artifacts(
+                    split_txt,
+                    split_overlay,
+                    None,
+                    2,
+                    report=False,
+                    dashboard=split_dashboard,
+                    split_dir=fake_png_dir,
+                    png=True,
+                    png_split=True,
+                )
+                check("verify.rejects_split_png_split_missing", not ok)
+            else:
+                check("verify.accepts_split_png_split", False)
+                check("verify.rejects_split_png_split_missing", False)
         else:
             check("verify.rejects_split_missing", False)
-            check("verify.rejects_split_png", False)
+            check("verify.accepts_split_without_png", False)
+            check("verify.rejects_split_png_split", False)
+            check("verify.accepts_split_png_split", False)
+            check("verify.rejects_split_png_split_missing", False)
 
         # --split-dir exige --dashboard; --png exige dashboard o split.
         if split_panels_dir is not None:
@@ -2075,6 +2330,28 @@ def _selftest() -> int:
             ]
         )
         check("cli.verify.png_needs_source", rc == 2, str(rc))
+        rc, _out, _err = run_cli(
+            [
+                "--verify-artifacts",
+                str(split_txt),
+                str(split_overlay),
+                "--png-split",
+            ]
+        )
+        check("cli.verify.png_split_needs_dir", rc == 2, str(rc))
+        rc, _out, _err = run_cli(
+            [
+                "--from-file",
+                str(debug_log.FIXTURE),
+                "--output-dir",
+                str(out / "cli-pngsplit-error"),
+                "--track",
+                "exotic",
+                "--png-split",
+                "--quiet",
+            ]
+        )
+        check("cli.png_split.needs_split", rc == 2, str(rc))
 
         # --png --no-dashboard sin --split -> error 2.
         rc, _out, _err = run_cli(
@@ -2091,6 +2368,44 @@ def _selftest() -> int:
             ]
         )
         check("cli.png.nodash", rc == 2, str(rc))
+
+        # --no-dashboard --split --png-split -> SVG+PNG por panel sin combinado.
+        nodash_png_dir = out / "cli-nodash-pngsplit"
+        nodash_png_rc, nodash_png_summary, nodash_png_err = run_cli(
+            [
+                "--from-file",
+                str(debug_log.FIXTURE),
+                "--output-dir",
+                str(nodash_png_dir),
+                "--track",
+                "exotic",
+                "--no-dashboard",
+                "--split",
+                "--png-split",
+                "--quiet",
+            ]
+        )
+        check("cli.png_split.nodash.rc", nodash_png_rc == 0, nodash_png_err)
+        nodash_png_split = summary_path(nodash_png_summary, "split", optional=True)
+        check(
+            "cli.png_split.nodash.summary",
+            "dashboard=-" in nodash_png_summary
+            and "dashboard_png=-" in nodash_png_summary
+            and nodash_png_split is not None,
+            nodash_png_summary,
+        )
+        check(
+            "cli.png_split.nodash.no_combined",
+            not list(nodash_png_dir.glob("*-dashboard.svg"))
+            and not list(nodash_png_dir.glob("*-dashboard.png")),
+        )
+        check(
+            "cli.png_split.nodash.panels",
+            nodash_png_split is not None
+            and len(list(nodash_png_split.glob("*.svg"))) == 9
+            and len(list(nodash_png_split.glob("*.png"))) == 9,
+            str(nodash_png_split),
+        )
 
         if "exotic" in generated:
             txt, overlay_path = generated["exotic"]
@@ -2239,6 +2554,268 @@ def _selftest() -> int:
                 )
                 check("verify.rejects_nan", not ok)
 
+        if debug_log.RTMAP_FIXTURE.exists():
+            rt_filter = OverlayFilter()
+            capture_file(debug_log.RTMAP_FIXTURE, rt_filter)
+            check(
+                "rtmap.filter.kept",
+                not any(
+                    marker in line
+                    for line in rt_filter.kept
+                    for marker in ("RTMAP", "RT_SECTOR", "RT_POINT")
+                ),
+            )
+            check(
+                "rtmap.filter.raw",
+                any("RTMAP" in line for line in rt_filter.raw)
+                and any("RT_SECTOR," in line for line in rt_filter.raw)
+                and any("RT_POINT," in line for line in rt_filter.raw),
+            )
+            rt_dir = out / "cli-rtmap"
+            rt_rc, rt_summary, _rt_err = run_cli(
+                [
+                    "--from-file",
+                    str(debug_log.RTMAP_FIXTURE),
+                    "--output-dir",
+                    str(rt_dir),
+                    "--track",
+                    "exotic",
+                    "--split",
+                    "--png",
+                    "--raw",
+                    "--quiet",
+                ]
+            )
+            check("rtmap.cli.rc", rt_rc == 0, str(rt_rc))
+            rt_txt = summary_path(rt_summary, "txt")
+            rt_overlay = summary_path(rt_summary, "overlay")
+            rt_dashboard = summary_path(rt_summary, "dashboard", optional=True)
+            rt_split = summary_path(rt_summary, "split", optional=True)
+            rt_raw = rt_txt.with_name(rt_txt.stem + "-raw.txt") if rt_txt else None
+            check(
+                "rtmap.cli.raw",
+                rt_raw is not None
+                and rt_raw.exists()
+                and "RTMAP" in rt_raw.read_text(encoding="utf-8")
+                and "RT_SECTOR," in rt_raw.read_text(encoding="utf-8")
+                and rt_txt is not None
+                and "RTMAP" not in rt_txt.read_text(encoding="utf-8")
+                and "RT_SECTOR," not in rt_txt.read_text(encoding="utf-8"),
+            )
+            rt_text = (
+                rt_dashboard.read_text(encoding="utf-8")
+                if rt_dashboard is not None and rt_dashboard.exists()
+                else ""
+            )
+            rt_panels_match = re.search(r'data-panels="([^"]*)"', rt_text)
+            rt_panels_list = (
+                rt_panels_match.group(1).split(",") if rt_panels_match else []
+            )
+            check(
+                "rtmap.cli.dashboard",
+                'data-rtmap="valid"' in rt_text
+                and 'data-rtmap-points="120"' in rt_text
+                and 'data-rtmap-sectors="6"' in rt_text
+                and all(panel in rt_panels_list for panel in plot_debug_dashboard.RTMAP_PANELS)
+                and plot_debug_dashboard.RTMAP_SECTION_TITLE in rt_text,
+            )
+            check(
+                "rtmap.cli.split",
+                rt_split is not None
+                and len(list(rt_split.glob("*.svg"))) == 12
+                and len(list(rt_split.glob("*.png"))) == 0
+                and all((rt_split / f"{panel}.svg").exists() for panel in plot_debug_dashboard.RTMAP_PANELS),
+            )
+            if rt_txt and rt_overlay and rt_dashboard and rt_split:
+                ok, detail = verify_artifacts(
+                    rt_txt,
+                    rt_overlay,
+                    None,
+                    2,
+                    dashboard=rt_dashboard,
+                    split_dir=rt_split,
+                    png=True,
+                )
+                check("rtmap.cli.verify", ok, "; ".join(detail))
+            else:
+                check("rtmap.cli.verify", False, "faltan artefactos")
+
+            if full_txt is not None and full_overlay is not None:
+                sector_header = (
+                    "# RT_SECTOR,idx,entry_mm,length_mm,entry_x_cm,entry_y_cm,"
+                    "entry_theta_ddeg,exit_x_cm,exit_y_cm,exit_theta_ddeg,"
+                    "heading_ddeg,radius_mm,chord_mm,samples,slip_count,flags,"
+                    "mean_omega_crads"
+                )
+                base_lines = debug_log.FIXTURE.read_text(encoding="utf-8").splitlines()
+                extra_cases = {
+                    "fallback_no_points": base_lines
+                    + [
+                        "# RTMAP valid=1 gen=1 interval_mm=10 samples=0 sectors=1 "
+                        "length_mm=100 heading_mrad=1745 wheel_scale_x100=1 "
+                        "wheel_sep_x100=1 flags=0x0001",
+                        sector_header,
+                        "RT_SECTOR,0,0,100,0,0,0,10,0,0,1000,0,100,10,0,0x0003,0",
+                    ],
+                    "points_only": base_lines
+                    + [
+                        "# RTMAP valid=1 gen=1 interval_mm=10 samples=2 sectors=0 "
+                        "length_mm=0 heading_mrad=0 wheel_scale_x100=1 "
+                        "wheel_sep_x100=1 flags=0x0001",
+                        "# RT_POINT,idx,x_mm,y_mm,theta_deg,omega_rads",
+                        "RT_POINT,0,0,0,0,0",
+                        "RT_POINT,1,10,5,10,0.2",
+                    ],
+                }
+                fixture_lines = debug_log.RTMAP_FIXTURE.read_text(encoding="utf-8").splitlines()
+                insert_at = next(
+                    (
+                        index
+                        for index, line in enumerate(fixture_lines)
+                        if line.startswith("# RTMAP")
+                    ),
+                    len(fixture_lines),
+                )
+                barometer_lines = [
+                    "t,adc_p,adc_t,temperature_c,pressure_pa,ambient_pa,delta_pa,"
+                    "suction_grams,fan_speed,flags",
+                    "0,1000,2000,25.0,101325.0,101325.0,0.0,0.0,0,3",
+                    "50,1001,2001,25.0,101320.0,101325.0,5.0,1.9,20,3",
+                ]
+                extra_cases["barometer"] = (
+                    fixture_lines[:insert_at] + barometer_lines + fixture_lines[insert_at:]
+                )
+                for case_name, case_lines in extra_cases.items():
+                    extra_log = debug_log.parse_stream(case_lines)
+                    extra_dash = out / f"rtmap-{case_name}-dashboard.svg"
+                    extra_split = out / f"rtmap-{case_name}-panels"
+                    plot_debug_dashboard.build_dashboard(
+                        extra_log,
+                        extra_dash,
+                        split=True,
+                        png=True,
+                        split_dir=extra_split,
+                        title="exotic · 2026-12-15 12:00:00",
+                        label="exotic",
+                    )
+                    ok, detail = verify_artifacts(
+                        full_txt,
+                        full_overlay,
+                        None,
+                        2,
+                        report=False,
+                        dashboard=extra_dash,
+                        split_dir=extra_split,
+                        png=True,
+                    )
+                    check(f"rtmap.verify_{case_name}", ok, "; ".join(detail))
+                    if case_name == "barometer":
+                        extra_text = extra_dash.read_text(encoding="utf-8")
+                        panels_match = re.search(r'data-panels="([^"]*)"', extra_text)
+                        panel_count = (
+                            len(panels_match.group(1).split(",")) if panels_match else 0
+                        )
+                        check("rtmap.barometer_17_panels", panel_count == 17, str(panel_count))
+            rt_filtered_dir = out / "cli-rtmap-filtered"
+            rt_filt_rc, rt_filt_summary, rt_filt_err = run_cli(
+                [
+                    "--from-file",
+                    str(rt_txt),
+                    "--output-dir",
+                    str(rt_filtered_dir),
+                    "--track",
+                    "exotic",
+                    "--quiet",
+                ]
+            )
+            check("rtmap.filtered.rc", rt_filt_rc == 0, str(rt_filt_rc))
+            check(
+                "rtmap.filtered.warn",
+                "filtered_input" in rt_filt_err and "rtmap_absent" in rt_filt_err,
+                rt_filt_err,
+            )
+            rt_filt_dash = summary_path(rt_filt_summary, "dashboard", optional=True)
+            rt_filt_text = (
+                rt_filt_dash.read_text(encoding="utf-8")
+                if rt_filt_dash is not None and rt_filt_dash.exists()
+                else ""
+            )
+            check(
+                "rtmap.filtered.dashboard",
+                'data-rtmap="absent"' in rt_filt_text
+                and "rtmap-map" not in rt_filt_text,
+            )
+            if rt_filt_dash is not None:
+                ok, detail = verify_artifacts(
+                    summary_path(rt_filt_summary, "txt"),
+                    summary_path(rt_filt_summary, "overlay"),
+                    None,
+                    2,
+                    dashboard=rt_filt_dash,
+                )
+                check("rtmap.filtered.verify", ok, "; ".join(detail))
+            else:
+                check("rtmap.filtered.verify", False, "faltan artefactos")
+            if rt_dashboard is not None and rt_dashboard.exists() and rt_split is not None:
+                rt_base_text = rt_dashboard.read_text(encoding="utf-8")
+                rt_mutations = {
+                    "rtmap_invalid": rt_base_text.replace(
+                        'data-rtmap="valid"', 'data-rtmap="invalid"', 1
+                    ),
+                    "rtmap_panels_attr": rt_base_text.replace(
+                        'data-rtmap-panels="rtmap-map,rtmap-profile,rtmap-sectors-table"',
+                        'data-rtmap-panels="rtmap-map"',
+                        1,
+                    ),
+                    "rtmap_points": re.sub(
+                        r'data-rtmap-points="[^"]*"',
+                        'data-rtmap-points="x"',
+                        rt_base_text,
+                        count=1,
+                    ),
+                    "rtmap_sectors": re.sub(
+                        r'data-rtmap-sectors="[^"]*"',
+                        'data-rtmap-sectors="0"',
+                        rt_base_text,
+                        count=1,
+                    ),
+                    "rtmap_remove_panel": re.sub(
+                        r' data-panels="[^"]*"',
+                        ' data-panels="pose,linear-speed,wheel-speed,angular-speed,line-offset,battery,pwm,slip-gyro,heading"',
+                        rt_base_text,
+                        count=1,
+                    ),
+                    "rtmap_table_header": rt_base_text.replace(
+                        ">Entrada (m)<", ">EntradaX<", 1
+                    ),
+                    "rtmap_no_section": rt_base_text.replace(
+                        plot_debug_dashboard.RTMAP_SECTION_TITLE, "MAPA X", 1
+                    ),
+                }
+                for name, mutated in rt_mutations.items():
+                    path = out / f"rtmap-mutation-{name}.svg"
+                    path.write_text(mutated, encoding="utf-8")
+                    ok, _ = verify_artifacts(
+                        rt_txt,
+                        rt_overlay,
+                        None,
+                        2,
+                        report=False,
+                        dashboard=path,
+                        split_dir=rt_split,
+                        png=True,
+                    )
+                    check(f"verify.rejects_{name}", not ok)
+
+        if full_dashboard is not None and full_dashboard.exists():
+            full_rtmap = re.search(
+                r'data-rtmap="([^"]*)"', full_dashboard.read_text(encoding="utf-8")
+            )
+            check(
+                "rtmap.absent_default",
+                full_rtmap is not None and full_rtmap.group(1) == "absent",
+            )
+
     if failures:
         print(f"robotracer_overlay self-test: FAIL ({cases - len(failures)}/{cases})")
         for failure in failures:
@@ -2292,7 +2869,12 @@ def _parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--png",
         action="store_true",
-        help="genera PNG (captura) o exige PNG (--verify-artifacts)",
+        help="genera el PNG del dashboard combinado (captura) o lo exige (--verify-artifacts)",
+    )
+    parser.add_argument(
+        "--png-split",
+        action="store_true",
+        help="genera PNG por panel con --split (opt-in); con --verify-artifacts exige esos PNG",
     )
     parser.add_argument(
         "--max-points",
@@ -2331,6 +2913,9 @@ def _run(args: argparse.Namespace) -> int:
         if args.png and args.dashboard is None and args.split_dir is None:
             print("--png requiere --dashboard o --split-dir", file=sys.stderr)
             return 2
+        if args.png_split and args.split_dir is None:
+            print("--png-split requiere --split-dir en --verify-artifacts", file=sys.stderr)
+            return 2
         plot_path = Path(args.plot) if args.plot else None
         required = [txt, overlay_path] + ([plot_path] if plot_path else [])
         if args.dashboard is not None:
@@ -2349,6 +2934,7 @@ def _run(args: argparse.Namespace) -> int:
             dashboard=args.dashboard,
             split_dir=args.split_dir,
             png=args.png,
+            png_split=args.png_split,
         )
         return 0 if ok else 1
 
@@ -2358,8 +2944,15 @@ def _run(args: argparse.Namespace) -> int:
     if args.max_points < 0:
         print("--max-points debe ser >= 0", file=sys.stderr)
         return 2
-    if args.no_dashboard and args.png and not args.split:
-        print("--png con --no-dashboard requiere --split", file=sys.stderr)
+    if args.no_dashboard and args.png:
+        print(
+            "--png requiere dashboard combinado; usa --split --png-split "
+            "para PNG por panel con --no-dashboard",
+            file=sys.stderr,
+        )
+        return 2
+    if args.png_split and not args.split:
+        print("--png-split requiere --split", file=sys.stderr)
         return 2
     with_plot = args.plot is True
     progress = Progress(quiet=args.quiet)
@@ -2449,15 +3042,26 @@ def _run(args: argparse.Namespace) -> int:
                     f"# dashboard,warn=filtered_input,panels={len(log.panels())}",
                     file=sys.stderr,
                 )
+                if not (log.rtmap.valid and log.rtmap.has_data()):
+                    print(
+                        "# dashboard,warn=rtmap_absent,reason=filtered_input",
+                        file=sys.stderr,
+                    )
             result = plot_debug_dashboard.build_dashboard(
                 log,
                 paths.dashboard,
                 max_points=args.max_points,
                 png=args.png,
+                png_split=args.png_split,
                 split=args.split,
                 split_dir=paths.panels_dir,
                 title=f"{label} · {display_timestamp(paths.timestamp)}",
                 label=label,
+                progress=(
+                    (lambda message: print(message, file=sys.stderr, flush=True))
+                    if not args.quiet
+                    else None
+                ),
             )
             dashboard_path = result.path
             dashboard_png = result.png

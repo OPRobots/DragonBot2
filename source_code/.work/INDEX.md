@@ -4,6 +4,7 @@
 
 | Slug | Tipo | Fase | Estado | Creado | Actualizado | Documento | Resumen |
 |---|---|---|---|---|---|---|---|
+| rtmap_dashboard | feature | F2 | closed | 2026-12-15 | 2026-12-15 | [features/rtmap_dashboard/ROADMAP.md](features/rtmap_dashboard/ROADMAP.md) | Integra la sección RTMAP (mapa XY, perfil y sectores) en el dashboard de debug existente sin tocar firmware ni el overlay. |
 | suction_pressure | feature | F3 | closed | 2026-12-10 | 2026-12-10 | [features/suction_pressure/ROADMAP.md](features/suction_pressure/ROADMAP.md) | Diagnóstico de presión bajo la falda con BMP280 (raw, Pa, ΔP, mmH2O y gramos), sin control ni esperas en el SysTick. |
 | track_overlays | feature | F2 | closed | 2026-12-08 | 2026-12-08 | [features/track_overlays/ROADMAP.md](features/track_overlays/ROADMAP.md) | Ingesta serie del log de odometría y overlays SVG sobre las pistas opr/exotic. |
 | debug_dashboard | feature | F2 | closed | 2026-12-08 | 2026-12-08 | [features/debug_dashboard/ROADMAP.md](features/debug_dashboard/ROADMAP.md) | Un único entrypoint que captura/lee el volcado de debug y genera, además del overlay, un dashboard SVG/PNG de todos los bloques. |

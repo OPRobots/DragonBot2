@@ -9,11 +9,16 @@ matplotlib Agg de forma **lazy**: si falta, lanza
 
 Uso:
     python3 tools/plot_debug_dashboard.py <volcado> --out <dashboard.svg>
-        [--png] [--split] [--split-dir DIR] [--max-points N]
+        [--png] [--png-split] [--split] [--split-dir DIR] [--max-points N]
     python3 tools/plot_debug_dashboard.py --self-test
 
+`--png` genera solo el PNG del dashboard combinado; `--png-split` (opt-in con
+`--split`) genera además un PNG por panel. El progreso se emite por stderr como
+`# dashboard,stage=...`.
+
 API:
-    build_dashboard(log, out, *, max_points, png, split, split_dir, title, label)
+    build_dashboard(log, out, *, max_points, png, png_split, split, split_dir,
+                    title, label, progress)
     decimate(t, y, max_points) -> list[tuple[float, float]]
 """
 
@@ -27,7 +32,7 @@ import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Optional, Sequence
+from typing import Callable, Iterable, Optional, Sequence
 
 TOOLS_DIR = Path(__file__).resolve().parent
 if str(TOOLS_DIR) not in sys.path:
@@ -58,8 +63,11 @@ HEADER_IN = 0.95
 HSPACE = 0.32
 START_COLOR = "#4ade80"
 END_COLOR = "#f87171"
+RTMAP_TABLE_MAX_ROWS = 64
+RTMAP_SECTION_TITLE = "MAPA ROBOTRACER (RTMAP)"
 
 PANEL_ORDER = debug_log.PANEL_ORDER
+RTMAP_PANELS = debug_log.RTMAP_PANELS
 # Paneles opcionales: solo aparecen si el volcado trae bloques de barómetro.
 BAROMETER_PANELS = ("pressure", "suction", "fan", "temperature", "ambient")
 PANEL_TITLES = {
@@ -77,6 +85,9 @@ PANEL_TITLES = {
     "fan": "Ventilador",
     "temperature": "Temperatura",
     "ambient": "Presión ambiente y delta",
+    "rtmap-map": "Mapa XY RTMAP",
+    "rtmap-profile": "Perfil RTMAP (omega/theta)",
+    "rtmap-sectors-table": "Sectores RTMAP: tabla",
 }
 
 KIND_LABELS = {
@@ -115,6 +126,16 @@ COLORS = {
     "temperature": "#facc15",
     "zero": "#6b7280",
     "band": "#6b7280",
+    "rtmap_straight": "#60a5fa",
+    "rtmap_left": "#4ade80",
+    "rtmap_right": "#fb923c",
+    "rtmap_forced": "#c084fc",
+    "rtmap_point": "#38bdf8",
+    "rtmap_path": "#cbd5e1",
+    "rtmap_omega": "#fb923c",
+    "rtmap_theta": "#60a5fa",
+    "rtmap_boundary": "#6b7280",
+    "rtmap_length": "#60a5fa",
 }
 
 
@@ -691,6 +712,419 @@ def _draw_temporal(ax, log: DebugLog, panel: str, t0: float, max_points: int, st
         _draw_events(ax, log, t0, False)
 
 
+# ── RTMAP ────────────────────────────────────────────────────────────────────
+
+
+def sector_type(flags: int) -> str:
+    flags = int(flags)
+    if flags & 0x0008:
+        return "RECTA FORZADA"
+    if flags & 0x0001 and flags & 0x0002:
+        return "IZQUIERDA"
+    if flags & 0x0001 and flags & 0x0004:
+        return "DERECHA"
+    return "RECTA"
+
+
+def _sector_color(name: str) -> str:
+    return {
+        "RECTA": COLORS["rtmap_straight"],
+        "IZQUIERDA": COLORS["rtmap_left"],
+        "DERECHA": COLORS["rtmap_right"],
+        "RECTA FORZADA": COLORS["rtmap_forced"],
+    }.get(name, COLORS["rtmap_straight"])
+
+
+def _rtmap_status(log: DebugLog) -> str:
+    rt = log.rtmap
+    if not rt.header_present:
+        return "absent"
+    if not rt.valid:
+        return "invalid"
+    if not rt.has_data():
+        return "empty"
+    return "valid"
+
+
+def _rtmap_header_number(
+    header: dict, key: str, default: float = 0.0
+) -> float:
+    value = header.get(key, default)
+    if isinstance(value, (int, float)):
+        return float(value)
+    try:
+        return float(str(value).strip())
+    except (TypeError, ValueError):
+        return float(default)
+
+
+def _rtmap_summary_line(log: DebugLog) -> Optional[str]:
+    rt = log.rtmap
+    if not rt.header_present:
+        return None
+    if not rt.valid:
+        return "RTMAP: valid=0"
+    if not rt.has_data():
+        return "RTMAP: valid=1 · sin datos"
+    header = rt.header
+    length_mm = _rtmap_header_number(header, "length_mm")
+    length_sum = sum(
+        _rtmap_header_number(sector, "length_mm") for sector in rt.sectors
+    )
+    delta = length_mm - length_sum
+    heading_mrad = _rtmap_header_number(header, "heading_mrad")
+    heading_deg = heading_mrad / 1000.0 * 180.0 / math.pi
+    flags = header.get("flags", 0)
+    flags_hex = header.get("flags_hex") or (
+        f"0x{int(flags):04X}" if isinstance(flags, (int, float)) else "0x0000"
+    )
+    delta_text = f"{delta:.0f}" if abs(delta - round(delta)) < 1e-6 else f"{delta:g}"
+    text = (
+        f"RTMAP: valid=1 · gen={header.get('gen', '-')} · "
+        f"{len(rt.points)} pts · {len(rt.sectors)} sectores · "
+        f"{length_mm / 1000.0:.2f} m · rumbo {heading_deg:.2f}° · "
+        f"Δ {delta_text} mm · flags {flags_hex} · "
+        f"wheel_scale/sep={header.get('wheel_scale_x100', '-')}/"
+        f"{header.get('wheel_sep_x100', '-')}"
+    )
+    if rt.warnings:
+        text += " · Avisos: " + ",".join(rt.warnings)
+    return text
+
+
+def _rtmap_table_rows(log: DebugLog, max_rows: Optional[int]) -> int:
+    if not log.rtmap.valid:
+        return 0
+    count = len(log.rtmap.sectors)
+    return count if max_rows is None else min(count, max_rows)
+
+
+def _rtmap_panel_height(log: DebugLog, panel: str) -> float:
+    if panel == "rtmap-map":
+        return 4.6
+    if panel == "rtmap-profile":
+        return 2.8
+    rows = _rtmap_table_rows(log, RTMAP_TABLE_MAX_ROWS)
+    return max(1.2, 0.55 + 0.14 * rows)
+
+
+def _create_rtmap_axes(fig, spec, panel: str):
+    return [fig.add_subplot(spec)]
+
+
+def _decimate_points(points: list[dict], max_points: int) -> tuple[list[dict], bool]:
+    if max_points <= 0 or len(points) <= max_points:
+        return list(points), False
+    stride = max(1, math.ceil(len(points) / max_points))
+    out = list(points[::stride])
+    if out[-1] is not points[-1]:
+        out.append(points[-1])
+    return out, True
+
+
+def _decimate_points_slice(points: list[dict], stride: int) -> list[dict]:
+    if stride <= 1 or len(points) <= 2:
+        return list(points)
+    out = list(points[::stride])
+    if out[-1] is not points[-1]:
+        out.append(points[-1])
+    return out
+
+
+def _rtmap_stats(prefix: str, values: Sequence[float], unit: str) -> str:
+    if not values:
+        return prefix
+    suffix = f" {unit}" if unit else ""
+    return (
+        f"{prefix}\n"
+        f"↓ {_format_value(unit, min(values))}  "
+        f"↑ {_format_value(unit, max(values))}  "
+        f"x̄ {_format_value(unit, sum(values) / len(values))}{suffix}"
+    )
+
+
+def _draw_rtmap_map(ax, log: DebugLog, max_points: int, state: dict) -> None:
+    from matplotlib.lines import Line2D
+
+    rt = log.rtmap
+    points = list(rt.points)
+    sectors = list(rt.sectors)
+    stride = 1
+    if max_points > 0 and len(points) > max_points:
+        stride = max(1, math.ceil(len(points) / max_points))
+        state["decimated"] = True
+    drawn_points = _decimate_points_slice(points, stride)
+    interval = _rtmap_header_number(rt.header, "interval_mm")
+
+    if len(drawn_points) >= 2:
+        xs = [float(p.get("x_mm", 0)) for p in drawn_points]
+        ys = [float(p.get("y_mm", 0)) for p in drawn_points]
+        ax.plot(xs, ys, color=COLORS["rtmap_path"], linewidth=1.2)
+
+    type_counts: dict[str, int] = {}
+    first_entry = None
+    last_exit = None
+    for sector in sectors:
+        flags = int(sector.get("flags", 0))
+        stype = sector_type(flags)
+        type_counts[stype] = type_counts.get(stype, 0) + 1
+        color = _sector_color(stype)
+        entry_x = float(sector.get("entry_x_cm", 0)) * 10.0
+        entry_y = float(sector.get("entry_y_cm", 0)) * 10.0
+        exit_x = float(sector.get("exit_x_cm", 0)) * 10.0
+        exit_y = float(sector.get("exit_y_cm", 0)) * 10.0
+        if first_entry is None:
+            first_entry = (entry_x, entry_y)
+        last_exit = (exit_x, exit_y)
+        start_idx = None
+        end_idx = None
+        if points and interval > 0:
+            start_idx = round(float(sector.get("entry_mm", 0)) / interval)
+            samples = int(sector.get("samples", 0) or 0)
+            end_idx = min(start_idx + samples, len(points) - 1)
+        drew_path = False
+        midpoint = ((entry_x + exit_x) / 2.0, (entry_y + exit_y) / 2.0)
+        if (
+            len(points) >= 2
+            and start_idx is not None
+            and end_idx is not None
+            and 0 <= start_idx < end_idx
+        ):
+            segment = _decimate_points_slice(points[start_idx : end_idx + 1], stride)
+            if len(segment) >= 2:
+                seg_x = [float(p.get("x_mm", 0)) for p in segment]
+                seg_y = [float(p.get("y_mm", 0)) for p in segment]
+                ax.plot(seg_x, seg_y, color=color, linewidth=1.6)
+                mid = segment[len(segment) // 2]
+                midpoint = (float(mid.get("x_mm", 0)), float(mid.get("y_mm", 0)))
+                drew_path = True
+        if not drew_path:
+            ax.plot([entry_x, exit_x], [entry_y, exit_y], color=color, linewidth=1.6)
+        ax.plot([entry_x], [entry_y], marker="o", markersize=2.5, color=color)
+        ax.plot([exit_x], [exit_y], marker="x", markersize=3.0, color=color)
+        ax.annotate(
+            str(sector.get("idx", "")),
+            midpoint,
+            fontsize=5,
+            color=DARK_MUTED,
+            ha="center",
+            va="bottom",
+        )
+
+    if len(points) >= 2:
+        start_point = (
+            float(points[0].get("x_mm", 0)),
+            float(points[0].get("y_mm", 0)),
+        )
+        end_point = (
+            float(points[-1].get("x_mm", 0)),
+            float(points[-1].get("y_mm", 0)),
+        )
+    else:
+        start_point = first_entry or (0.0, 0.0)
+        end_point = last_exit or (0.0, 0.0)
+    ax.plot([start_point[0]], [start_point[1]], marker="o", markersize=5, color=COLORS["rtmap_point"])
+    ax.plot([end_point[0]], [end_point[1]], marker="s", markersize=5, color=COLORS["rtmap_point"])
+    ax.annotate("inicio", start_point, textcoords="offset points", xytext=(6, 6), fontsize=7, color=DARK_MUTED)
+    ax.annotate("fin", end_point, textcoords="offset points", xytext=(6, -10), fontsize=7, color=DARK_MUTED)
+
+    _style_axes(ax)
+    ax.set_title(PANEL_TITLES["rtmap-map"], fontsize=9, loc="left", color=DARK_TEXT)
+    ax.set_xlabel("x (mm)", fontsize=8, color=DARK_TEXT)
+    ax.set_ylabel("y (mm)", fontsize=8, color=DARK_TEXT)
+    ax.set_aspect("equal", adjustable="datalim")
+
+    handles = []
+    labels = []
+    if len(points) >= 2:
+        handles.append(Line2D([0], [0], color=COLORS["rtmap_path"], linewidth=1.2))
+        labels.append("RT_POINT")
+    for stype in ("RECTA", "IZQUIERDA", "DERECHA", "RECTA FORZADA"):
+        count = type_counts.get(stype, 0)
+        if count:
+            handles.append(Line2D([0], [0], color=_sector_color(stype), linewidth=1.6))
+            labels.append(f"{stype} ({count})")
+    handles.append(
+        Line2D(
+            [0], [0], marker="o", color="none", markerfacecolor=COLORS["rtmap_point"],
+            markeredgecolor=COLORS["rtmap_point"],
+        )
+    )
+    labels.append("● inicio")
+    handles.append(
+        Line2D(
+            [0], [0], marker="s", color="none", markerfacecolor=COLORS["rtmap_point"],
+            markeredgecolor=COLORS["rtmap_point"],
+        )
+    )
+    labels.append("■ fin")
+    if handles:
+        _outside_legend(ax, handles, labels)
+    state["points"] = max(state["points"], len(drawn_points))
+
+
+def _draw_rtmap_profile(ax, log: DebugLog, max_points: int, state: dict) -> None:
+    from matplotlib.lines import Line2D
+
+    rt = log.rtmap
+    points = list(rt.points)
+    sectors = list(rt.sectors)
+    interval = _rtmap_header_number(rt.header, "interval_mm")
+    _style_axes(ax)
+    ax.set_title(PANEL_TITLES["rtmap-profile"], fontsize=9, loc="left", color=DARK_TEXT)
+    ax.set_xlabel("distancia (m)", fontsize=8, color=DARK_TEXT)
+    ax.set_ylabel("omega (rad/s)", fontsize=8, color=DARK_TEXT)
+    for sector in sectors:
+        entry_m = _rtmap_header_number(sector, "entry_mm") / 1000.0
+        ax.axvline(entry_m, color=COLORS["rtmap_boundary"], linestyle="--", linewidth=0.7, alpha=0.7)
+    if sectors:
+        last = sectors[-1]
+        end_m = (
+            _rtmap_header_number(last, "entry_mm")
+            + _rtmap_header_number(last, "length_mm")
+        ) / 1000.0
+        ax.axvline(end_m, color=COLORS["rtmap_boundary"], linestyle="--", linewidth=0.7, alpha=0.7)
+    ax.axhline(0, color=COLORS["zero"], linestyle=":", linewidth=0.9)
+    if points:
+        x_values = [
+            float(p.get("idx", index)) * interval / 1000.0
+            if interval > 0
+            else float(p.get("idx", index))
+            for index, p in enumerate(points)
+        ]
+        omega = [float(p.get("omega_rads", 0)) for p in points]
+        theta = [float(p.get("theta_deg", 0)) for p in points]
+        omega_label = "omega"
+        theta_label = "theta"
+    elif sectors:
+        x_values = [
+            _rtmap_header_number(sector, "entry_mm") / 1000.0
+            for sector in sectors
+        ]
+        omega = [
+            _rtmap_header_number(sector, "mean_omega_crads") / 100.0
+            for sector in sectors
+        ]
+        theta = [
+            _rtmap_header_number(sector, "entry_theta_ddeg") / 10.0
+            for sector in sectors
+        ]
+        omega_label = "omega media"
+        theta_label = "theta entrada"
+    else:
+        ax.text(0.5, 0.5, "sin puntos RT_POINT", transform=ax.transAxes, ha="center", va="center", color=DARK_MUTED)
+        state["points"] = max(state["points"], 0)
+        return
+    omega_series = Series(omega_label, x_values, omega, COLORS["rtmap_omega"], "rad/s")
+    theta_series = Series(theta_label, x_values, theta, COLORS["rtmap_theta"], "deg")
+    drawn = 0
+    for series in (omega_series, theta_series):
+        if max_points > 0 and len(series.t) > max_points:
+            state["decimated"] = True
+        if max_points > 0:
+            plotted = decimate(series.t, series.y, max_points)
+        else:
+            plotted = list(zip(series.t, series.y))
+        drawn = max(drawn, len(plotted))
+    omega_plot = decimate(omega_series.t, omega_series.y, max_points) if max_points > 0 else list(zip(omega_series.t, omega_series.y))
+    theta_plot = decimate(theta_series.t, theta_series.y, max_points) if max_points > 0 else list(zip(theta_series.t, theta_series.y))
+    ax.plot([p[0] for p in omega_plot], [p[1] for p in omega_plot], color=COLORS["rtmap_omega"], linewidth=1.4)
+    twin = ax.twinx()
+    twin.plot([p[0] for p in theta_plot], [p[1] for p in theta_plot], color=COLORS["rtmap_theta"], linewidth=1.4)
+    twin.set_ylabel("theta (deg)", fontsize=8, color=DARK_TEXT)
+    twin.tick_params(colors=DARK_TEXT, labelcolor=DARK_TEXT, labelsize=7)
+    for spine in twin.spines.values():
+        spine.set_color(DARK_SPINE)
+    handles = [
+        Line2D([0], [0], color=COLORS["rtmap_omega"], linewidth=1.4),
+        Line2D([0], [0], color=COLORS["rtmap_theta"], linewidth=1.4),
+    ]
+    labels = [_stats_label(omega_series), _stats_label(theta_series)]
+    _outside_legend(ax, handles, labels)
+    state["points"] = max(state["points"], drawn)
+
+
+def _draw_rtmap_table(ax, log: DebugLog, state: dict, max_rows: Optional[int]) -> None:
+    from matplotlib.lines import Line2D
+
+    rt = log.rtmap
+    sectors = list(rt.sectors)
+    rows = sectors if max_rows is None else sectors[:max_rows]
+    state["table_rows"] = len(rows)
+    ax.axis("off")
+    ax.set_title(PANEL_TITLES["rtmap-sectors-table"], fontsize=9, loc="left", color=DARK_TEXT)
+    if not rows:
+        ax.text(0.5, 0.5, "sin sectores", transform=ax.transAxes, ha="center", va="center", color=DARK_MUTED, fontsize=10)
+        state["points"] = max(state["points"], 0)
+        return
+    headers = ["#", "Tipo", "Entrada (m)", "L (mm)", "R (mm)", "Δθ (°)", "ω̄ (rad/s)", "Slip", "Muestras"]
+    cell_text = []
+    for sector in rows:
+        flags = int(sector.get("flags", 0))
+        cell_text.append(
+            [
+                str(sector.get("idx", "")),
+                sector_type(flags),
+                f"{float(sector.get('entry_mm', 0) or 0) / 1000.0:.2f}",
+                str(int(float(sector.get("length_mm", 0) or 0))),
+                str(int(float(sector.get("radius_mm", 0) or 0))),
+                f"{float(sector.get('heading_ddeg', 0) or 0) / 10.0:+.1f}",
+                f"{float(sector.get('mean_omega_crads', 0) or 0) / 100.0:+.2f}",
+                str(int(float(sector.get("slip_count", 0) or 0))),
+                str(int(float(sector.get("samples", 0) or 0))),
+            ]
+        )
+    note = None
+    if max_rows is not None and len(sectors) > len(rows):
+        note = f"… {len(sectors) - len(rows)} más"
+    bbox = [0.0, 0.08 if note else 0.02, 1.0, 0.88 if note else 0.96]
+    table = ax.table(
+        cellText=cell_text,
+        colLabels=headers,
+        loc="upper center",
+        cellLoc="center",
+        colLoc="center",
+        bbox=bbox,
+    )
+    table.auto_set_font_size(False)
+    table.set_fontsize(7 if len(rows) <= 20 else 6)
+    for (row_index, col_index), cell in table.get_celld().items():
+        cell.set_facecolor(DARK_BG)
+        cell.set_edgecolor(DARK_SPINE)
+        text = cell.get_text()
+        text.set_color(DARK_TEXT)
+        if row_index == 0:
+            text.set_fontweight("bold")
+        elif col_index == 1:
+            data_index = row_index - 1
+            if 0 <= data_index < len(rows):
+                text.set_color(_sector_color(sector_type(int(rows[data_index].get("flags", 0)))))
+    if note:
+        ax.text(0.02, 0.02, note, transform=ax.transAxes, color=DARK_MUTED, fontsize=8, ha="left", va="bottom")
+    types = sorted({sector_type(int(s.get("flags", 0))) for s in sectors})
+    handles = [Line2D([0], [0], color=_sector_color(stype), linewidth=4) for stype in types]
+    if handles:
+        _outside_legend(ax, handles, types)
+    state["points"] = max(state["points"], len(rows))
+
+
+def _draw_rtmap_panel(
+    fig,
+    axes: Sequence,
+    log: DebugLog,
+    panel: str,
+    max_points: int,
+    state: dict,
+    max_rows: Optional[int],
+) -> None:
+    if panel == "rtmap-map":
+        _draw_rtmap_map(axes[0], log, max_points, state)
+    elif panel == "rtmap-profile":
+        _draw_rtmap_profile(axes[0], log, max_points, state)
+    elif panel == "rtmap-sectors-table":
+        _draw_rtmap_table(axes[0], log, state, max_rows)
+
+
 def _dashboard_layout(height: float) -> dict[str, float]:
     return {
         "top": 1.0 - HEADER_IN / height,
@@ -723,8 +1157,14 @@ def _header(
         f"Bloques: {kind_text} · Decimación: {decimation_text}",
         f"Muestras: {total} · Rango: 0.00–{(end - t0) / 1000.0:.2f} s",
     ]
+    extra = []
     if log.looks_filtered():
-        lines.append("Aviso: entrada filtrada (solo odometría)")
+        extra.append("Aviso: entrada filtrada (solo odometría)")
+    rtmap_line = _rtmap_summary_line(log)
+    if rtmap_line:
+        extra.append(rtmap_line)
+    if extra:
+        lines.append(" · ".join(extra))
     fig.text(
         0.012,
         1.0 - 0.18 / height,
@@ -758,6 +1198,38 @@ def _panel_figure(
     plt = _pyplot()
     display = _display_title(title, label)
     panel_title = f"{display} · {PANEL_TITLES[panel]}"
+    if panel in RTMAP_PANELS:
+        if panel == "rtmap-sectors-table":
+            rows = _rtmap_table_rows(log, None)
+            height = max(2.0, 0.55 + 0.14 * rows)
+            bottom = 0.08
+        elif panel == "rtmap-map":
+            height = 7.0
+            bottom = 0.10
+        else:
+            height = 3.2
+            bottom = 0.18
+        fig = plt.figure(figsize=(14, height))
+        fig.patch.set_facecolor(DARK_BG)
+        grid = fig.add_gridspec(1, 1)
+        axes = _create_rtmap_axes(fig, grid[0, 0], panel)
+        _draw_rtmap_panel(fig, axes, log, panel, max_points, state, None)
+        layout = _dashboard_layout(height)
+        fig.subplots_adjust(
+            top=layout["top"],
+            bottom=bottom,
+            left=0.06 if panel != "rtmap-map" else 0.08,
+            right=0.80 if panel == "rtmap-map" else 0.76,
+        )
+        fig.text(
+            0.012,
+            1.0 - 0.18 / height,
+            panel_title,
+            fontsize=10 if panel == "rtmap-map" else 9,
+            va="top",
+            color=DARK_TEXT,
+        )
+        return fig
     if panel == "pose":
         height = 7.0
         fig = plt.figure(figsize=(8, height))
@@ -877,11 +1349,13 @@ def build_dashboard(
     *,
     max_points: int = DEFAULT_MAX_POINTS,
     png: bool = False,
+    png_split: bool = False,
     split: bool = False,
     split_dir: Optional[Path | str] = None,
     title: str = "",
     label: str = "",
     layout_state: Optional[dict] = None,
+    progress: Optional[Callable[[str], None]] = None,
 ) -> DashboardResult:
     panels = tuple(log.panels())
     if not panels:
@@ -889,12 +1363,16 @@ def build_dashboard(
     if out is None and not split:
         raise ValueError("sin salida: out=None exige split=True")
 
+    emit = progress or (lambda _message: None)
     plt = _pyplot()
     t0 = _t0(log)
-    state = {"decimated": False, "points": 0, "events": False}
+    state = {"decimated": False, "points": 0, "events": False, "table_rows": 0}
     blocks = _unique_kinds(log)
     selected = _selected_kinds(log)
     display_title = _display_title(title, label)
+    rtmap_status = _rtmap_status(log)
+    rtmap_present = [panel for panel in panels if panel in RTMAP_PANELS]
+    base_panels = [panel for panel in panels if panel not in RTMAP_PANELS]
 
     path: Optional[Path] = None
     png_path: Optional[Path] = None
@@ -903,15 +1381,19 @@ def build_dashboard(
     decimation: Optional[int] = None
 
     if out is not None:
+        emit("# dashboard,stage=combined")
         path = Path(out)
-        pose = "pose" in panels
-        temporal = [panel for panel in panels if panel != "pose"]
-        rows = (1 if pose else 0) + len(temporal)
-        heights = ([4.6] if pose else []) + [2.2] * len(temporal)
-        height = sum(heights) + 1.6
+        pose = "pose" in base_panels
+        temporal = [panel for panel in base_panels if panel != "pose"]
+        base_heights = ([4.6] if pose else []) + [2.2] * len(temporal)
+        ratios = list(base_heights)
+        if rtmap_present:
+            ratios.append(0.45)
+            ratios.extend(_rtmap_panel_height(log, panel) for panel in rtmap_present)
+        height = sum(ratios) + 1.6
         fig = plt.figure(figsize=(16, height))
         fig.patch.set_facecolor(DARK_BG)
-        grid = fig.add_gridspec(rows, 1, height_ratios=heights)
+        grid = fig.add_gridspec(len(ratios), 1, height_ratios=ratios)
         row = 0
         if pose:
             ax = fig.add_subplot(grid[row, 0])
@@ -944,6 +1426,33 @@ def build_dashboard(
             )
             first = False
             row += 1
+        if rtmap_present:
+            section_ax = fig.add_subplot(grid[row, 0])
+            section_ax.axis("off")
+            section_ax.text(
+                0.0,
+                0.55,
+                RTMAP_SECTION_TITLE,
+                transform=section_ax.transAxes,
+                fontsize=11,
+                fontweight="bold",
+                color=DARK_TEXT,
+                ha="left",
+                va="center",
+            )
+            row += 1
+            for panel in rtmap_present:
+                axes = _create_rtmap_axes(fig, grid[row, 0], panel)
+                _draw_rtmap_panel(
+                    fig,
+                    axes,
+                    log,
+                    panel,
+                    max_points,
+                    state,
+                    RTMAP_TABLE_MAX_ROWS,
+                )
+                row += 1
         decimation = max_points if state["decimated"] and max_points > 0 else None
         header_lines = _header(fig, log, display_title, decimation, height, t0)
         if layout_state is not None:
@@ -978,6 +1487,14 @@ def build_dashboard(
                 "data-decimation": str(decimation) if decimation else "none",
                 "data-points": str(max_points if decimation else state["points"]),
                 "data-events": "1" if state["events"] else "0",
+                "data-rtmap": rtmap_status,
+                "data-rtmap-points": str(len(log.rtmap.points) if log.rtmap.header_present else 0),
+                "data-rtmap-sectors": str(len(log.rtmap.sectors) if log.rtmap.header_present else 0),
+                "data-rtmap-panels": ",".join(rtmap_present) or "-",
+                "data-rtmap-warnings": ",".join(log.rtmap.warnings) or "-",
+                "data-rtmap-table-rows": str(
+                    state.get("table_rows", 0) if rtmap_status == "valid" else 0
+                ),
             },
         )
         size = path.stat().st_size
@@ -993,7 +1510,11 @@ def build_dashboard(
                 stem = stem[: -len("-dashboard")]
             split_path = base.parent / f"{stem}-panels"
         split_path.mkdir(parents=True, exist_ok=True)
-        for panel in panels:
+        total_panels = len(panels)
+        for panel_index, panel in enumerate(panels, 1):
+            emit(
+                f"# dashboard,stage=split,panel={panel_index}/{total_panels},name={panel}"
+            )
             split_state = {"decimated": False, "points": 0, "events": False}
             fig = _panel_figure(log, panel, t0, 0, split_state, title, label)
             if layout_state is not None:
@@ -1002,7 +1523,7 @@ def build_dashboard(
                 )
             panel_path = split_path / f"{panel}.svg"
             _save_svg(fig, panel_path)
-            if png:
+            if png_split:
                 _save_png(fig, panel_path.with_suffix(".png"))
             plt.close(fig)
             _inject_attributes(
@@ -1017,6 +1538,7 @@ def build_dashboard(
                 },
             )
 
+    emit("# dashboard,stage=done")
     return DashboardResult(
         path=path,
         png=png_path,
@@ -1155,7 +1677,7 @@ def _selftest() -> int:
             label="exotic",
             layout_state=layout_state,
         )
-        expected = [panel for panel in PANEL_ORDER if panel not in BAROMETER_PANELS]
+        expected = [panel for panel in PANEL_ORDER if panel not in BAROMETER_PANELS and panel not in RTMAP_PANELS]
         check("panels.exact", list(result.panels) == expected, str(result.panels))
         check("panels.attr", _attribute(dashboard, "data-panels") == ",".join(expected))
         check("attrs.dashboard", _attribute(dashboard, "data-dashboard") == "1")
@@ -1303,6 +1825,7 @@ def _selftest() -> int:
         print("H9 legend")
         split_dir = base / "fixture-panels"
         split_layout_state: dict = {}
+        split_progress: list[str] = []
         split_result = build_dashboard(
             log,
             None,
@@ -1313,11 +1836,19 @@ def _selftest() -> int:
             title=title,
             label="exotic",
             layout_state=split_layout_state,
+            progress=split_progress.append,
         )
         svgs = sorted(path.name for path in split_dir.glob("*.svg"))
         pngs = sorted(path.name for path in split_dir.glob("*.png"))
         check("split.files", svgs == sorted(f"{panel}.svg" for panel in expected), str(svgs))
-        check("split.pngs", pngs == sorted(f"{panel}.png" for panel in expected), str(pngs))
+        check("split.pngs_default", pngs == [], str(pngs))
+        check(
+            "split.progress",
+            split_progress
+            and split_progress[0] == "# dashboard,stage=split,panel=1/9,name=pose"
+            and split_progress[-1] == "# dashboard,stage=done",
+            str(split_progress[:2]),
+        )
         check("split.dir", split_result.split_dir == split_dir)
         for panel in expected:
             check(
@@ -1337,9 +1868,6 @@ def _selftest() -> int:
                 == f"{display_title} · {PANEL_TITLES[panel]}",
                 str(_attribute(split_dir / f"{panel}.svg", "data-title")),
             )
-            data = (split_dir / f"{panel}.png").read_bytes()
-            check(f"split.png.{panel}", data[:8] == b"\x89PNG\r\n\x1a\n")
-            check(f"split.png_opaque.{panel}", _png_color_type(split_dir / f"{panel}.png") == 2)
         heading_split_text = (split_dir / "heading.svg").read_text(encoding="utf-8")
         check("split.no_distance", "distancia (m)" not in heading_split_text)
         heading_layout = split_layout_state.get("split", {}).get("heading", {})
@@ -1385,10 +1913,22 @@ def _selftest() -> int:
 
         # 7) PNG combinado sin split.
         png_dashboard = base / "png-dashboard.svg"
+        combined_progress: list[str] = []
         png_result = build_dashboard(
-            log, png_dashboard, png=True, title=title, label="exotic"
+            log,
+            png_dashboard,
+            png=True,
+            title=title,
+            label="exotic",
+            progress=combined_progress.append,
         )
         check("png.path", png_result.png == png_dashboard.with_suffix(".png"))
+        check(
+            "png.progress",
+            combined_progress
+            == ["# dashboard,stage=combined", "# dashboard,stage=done"],
+            str(combined_progress),
+        )
         check(
             "png.header",
             png_result.png is not None
@@ -1548,6 +2088,287 @@ def _selftest() -> int:
             == "barometer,barometer_debug",
         )
 
+        # RTMAP: fixture valido, split, decimacion, cap 64, fallback y valid=0.
+        check("rtmap.absent", _attribute(dashboard, "data-rtmap") == "absent")
+        if debug_log.RTMAP_FIXTURE.exists():
+            rtlog = debug_log.parse_file(debug_log.RTMAP_FIXTURE)
+            rt_layout: dict = {}
+            rt_dashboard = base / "rtmap-dashboard.svg"
+            rt_result = build_dashboard(
+                rtlog,
+                rt_dashboard,
+                title=title,
+                label="exotic",
+                layout_state=rt_layout,
+            )
+            expected_rt = expected + list(RTMAP_PANELS)
+            check(
+                "rtmap.panels_order",
+                list(rt_result.panels) == expected_rt,
+                str(rt_result.panels),
+            )
+            check("rtmap.attr", _attribute(rt_dashboard, "data-rtmap") == "valid")
+            check(
+                "rtmap.attrs_counts",
+                _attribute(rt_dashboard, "data-rtmap-points") == "120"
+                and _attribute(rt_dashboard, "data-rtmap-sectors") == "6"
+                and _attribute(rt_dashboard, "data-rtmap-table-rows") == "6"
+                and _attribute(rt_dashboard, "data-rtmap-warnings") == "-"
+                and _attribute(rt_dashboard, "data-rtmap-panels")
+                == ",".join(RTMAP_PANELS),
+            )
+            rt_text = rt_dashboard.read_text(encoding="utf-8", errors="replace")
+            check("rtmap.section_title", RTMAP_SECTION_TITLE in rt_text)
+            check("rtmap.summary_text", "RTMAP: valid=1" in rt_text and "wheel_scale/sep=" in rt_text)
+            check(
+                "rtmap.header_lines",
+                int(rt_layout.get("header_lines", 99)) <= 3,
+                str(rt_layout.get("header_lines")),
+            )
+            for panel in RTMAP_PANELS:
+                check(f"rtmap.title.{panel}", PANEL_TITLES[panel] in rt_text)
+            check(
+                "rtmap.map_labels",
+                "x (mm)" in rt_text and "y (mm)" in rt_text and "inicio" in rt_text and "fin" in rt_text,
+            )
+            check(
+                "rtmap.profile_labels",
+                "distancia (m)" in rt_text and "omega (rad/s)" in rt_text and "theta (deg)" in rt_text,
+            )
+            check(
+                "rtmap.table_headers",
+                all(token in rt_text for token in ("Tipo", "Entrada (m)", "L (mm)", "R (mm)", "Δθ (°)", "ω̄ (rad/s)", "Slip", "Muestras")),
+            )
+            check("rtmap.no_nan", not _has_nan(rt_text))
+            check("rtmap.no_white", "#ffffff" not in rt_text.lower())
+            check("rtmap.size", rt_dashboard.stat().st_size <= DASHBOARD_MAX_BYTES)
+
+            rt_split = base / "rtmap-panels"
+            rt_split_result = build_dashboard(
+                rtlog,
+                None,
+                split=True,
+                png=True,
+                split_dir=rt_split,
+                title=title,
+                label="exotic",
+            )
+            rt_svgs = sorted(path.name for path in rt_split.glob("*.svg"))
+            rt_pngs = sorted(path.name for path in rt_split.glob("*.png"))
+            check(
+                "rtmap.split_files",
+                rt_svgs == sorted(f"{panel}.svg" for panel in expected_rt)
+                and rt_pngs == []
+                and rt_split_result.split_dir == rt_split,
+                str(rt_svgs),
+            )
+            for panel in RTMAP_PANELS:
+                check(
+                    f"rtmap.split_panel.{panel}",
+                    _attribute(rt_split / f"{panel}.svg", "data-panel") == panel,
+                )
+
+            dec_dashboard = base / "rtmap-dec.svg"
+            dec_split = base / "rtmap-dec-panels"
+            build_dashboard(
+                rtlog,
+                dec_dashboard,
+                max_points=50,
+                split=True,
+                split_dir=dec_split,
+                title=title,
+                label="exotic",
+            )
+            check(
+                "rtmap.decimation",
+                _attribute(dec_dashboard, "data-decimation") == "50"
+                and _attribute(dec_dashboard, "data-points") == "50",
+                f"{_attribute(dec_dashboard, 'data-decimation')}/{_attribute(dec_dashboard, 'data-points')}",
+            )
+            check(
+                "rtmap.split_full_res",
+                _attribute(dec_split / "rtmap-map.svg", "data-points") == "120"
+                and _attribute(dec_split / "rtmap-profile.svg", "data-points") == "120",
+            )
+
+        sector_header = (
+            "# RT_SECTOR,idx,entry_mm,length_mm,entry_x_cm,entry_y_cm,"
+            "entry_theta_ddeg,exit_x_cm,exit_y_cm,exit_theta_ddeg,heading_ddeg,"
+            "radius_mm,chord_mm,samples,slip_count,flags,mean_omega_crads"
+        )
+        no_points_log = debug_log.parse_stream(
+            [
+                "# RTMAP valid=1 gen=1 interval_mm=10 samples=0 sectors=1 "
+                "length_mm=100 heading_mrad=1745 wheel_scale_x100=1 "
+                "wheel_sep_x100=1 flags=0x0001",
+                sector_header,
+                "RT_SECTOR,0,0,100,0,0,0,10,0,0,1000,0,100,10,0,0x0003,0",
+            ]
+        )
+        no_points_dash = base / "rtmap-no-points.svg"
+        no_points_result = build_dashboard(
+            no_points_log, no_points_dash, title=title, label="exotic"
+        )
+        no_points_text = no_points_dash.read_text(encoding="utf-8", errors="replace")
+        check(
+            "rtmap.fallback_no_points",
+            list(no_points_result.panels) == list(RTMAP_PANELS)
+            and "theta (deg)" in no_points_text
+            and "omega (rad/s)" in no_points_text
+            and "↓" in no_points_text
+            and "↑" in no_points_text
+            and "inicio" in no_points_text
+            and "fin" in no_points_text,
+        )
+        points_only_log = debug_log.parse_stream(
+            [
+                "# RTMAP valid=1 gen=1 interval_mm=10 samples=2 sectors=0 "
+                "length_mm=0 heading_mrad=0 wheel_scale_x100=1 wheel_sep_x100=1 "
+                "flags=0x0001",
+                "# RT_POINT,idx,x_mm,y_mm,theta_deg,omega_rads",
+                "RT_POINT,0,0,0,0,0",
+                "RT_POINT,1,10,5,10,0.2",
+            ]
+        )
+        points_only_dash = base / "rtmap-points-only.svg"
+        points_only_split = base / "rtmap-points-only-panels"
+        points_only_result = build_dashboard(
+            points_only_log,
+            points_only_dash,
+            split=True,
+            png=True,
+            png_split=True,
+            split_dir=points_only_split,
+            title=title,
+            label="exotic",
+        )
+        points_only_text = points_only_dash.read_text(encoding="utf-8", errors="replace")
+        check(
+            "rtmap.points_only_panels",
+            list(points_only_result.panels) == ["rtmap-map", "rtmap-profile"]
+            and _attribute(points_only_dash, "data-rtmap") == "valid"
+            and _attribute(points_only_dash, "data-rtmap-panels")
+            == "rtmap-map,rtmap-profile"
+            and _attribute(points_only_dash, "data-rtmap-table-rows") == "0"
+            and "theta (deg)" in points_only_text
+            and "omega (rad/s)" in points_only_text,
+            str(points_only_result.panels),
+        )
+        check(
+            "rtmap.points_only_split",
+            sorted(path.name for path in points_only_split.glob("*.svg"))
+            == ["rtmap-map.svg", "rtmap-profile.svg"],
+        )
+        check(
+            "rtmap.points_only_png_split",
+            points_only_result.png is not None
+            and points_only_result.png.exists()
+            and sorted(path.name for path in points_only_split.glob("*.png"))
+            == ["rtmap-map.png", "rtmap-profile.png"]
+            and (points_only_split / "rtmap-map.png").read_bytes()[:8]
+            == b"\x89PNG\r\n\x1a\n",
+        )
+        corrupt_log = debug_log.parse_stream(
+            [
+                "# RTMAP valid=1 gen=1 interval_mm=abc samples=1 sectors=0 "
+                "length_mm=abc heading_mrad=abc wheel_scale_x100=1 "
+                "wheel_sep_x100=1 flags=0x0001",
+                "# RT_POINT,idx,x_mm,y_mm,theta_deg,omega_rads",
+                "RT_POINT,0,0,0,0,0",
+            ]
+        )
+        corrupt_dash = base / "rtmap-corrupt-header.svg"
+        corrupt_result = build_dashboard(
+            corrupt_log, corrupt_dash, title=title, label="exotic"
+        )
+        corrupt_text = corrupt_dash.read_text(encoding="utf-8", errors="replace")
+        check(
+            "rtmap.corrupt_header_safe",
+            bool(corrupt_result.panels)
+            and _attribute(corrupt_dash, "data-rtmap") == "valid"
+            and "invalid_header" in (_attribute(corrupt_dash, "data-rtmap-warnings") or "")
+            and "Avisos:" in corrupt_text,
+            str(_attribute(corrupt_dash, "data-rtmap-warnings")),
+        )
+        if debug_log.RTMAP_FIXTURE.exists():
+            rt_fixture_lines = debug_log.RTMAP_FIXTURE.read_text(encoding="utf-8").splitlines()
+            rt_index = next(
+                (
+                    index
+                    for index, line in enumerate(rt_fixture_lines)
+                    if line.startswith("# RTMAP")
+                ),
+                len(rt_fixture_lines),
+            )
+            barometer_lines = [
+                "t,adc_p,adc_t,temperature_c,pressure_pa,ambient_pa,delta_pa,suction_grams,fan_speed,flags",
+                "0,1000,2000,25.0,101325.0,101325.0,0.0,0.0,0,3",
+                "50,1001,2001,25.0,101320.0,101325.0,5.0,1.9,20,3",
+            ]
+            bar_log = debug_log.parse_stream(
+                rt_fixture_lines[:rt_index] + barometer_lines + rt_fixture_lines[rt_index:]
+            )
+            bar_dash = base / "rtmap-barometer.svg"
+            bar_result = build_dashboard(
+                bar_log, bar_dash, title=title, label="exotic"
+            )
+            check(
+                "rtmap.barometer_17_panels",
+                list(bar_result.panels)
+                == expected + list(BAROMETER_PANELS) + list(RTMAP_PANELS)
+                and len(bar_result.panels) == 17,
+                str(bar_result.panels),
+            )
+
+        invalid_lines = debug_log.FIXTURE.read_text(encoding="utf-8").splitlines() + [
+            "# RTMAP valid=0"
+        ]
+        invalid_log = debug_log.parse_stream(invalid_lines)
+        invalid_dash = base / "rtmap-invalid.svg"
+        invalid_result = build_dashboard(
+            invalid_log, invalid_dash, title=title, label="exotic"
+        )
+        check(
+            "rtmap.invalid_no_panels",
+            list(invalid_result.panels) == expected
+            and _attribute(invalid_dash, "data-rtmap") == "invalid",
+            str(invalid_result.panels),
+        )
+
+        big_lines = [
+            "# RTMAP valid=1 gen=1 interval_mm=10 samples=0 sectors=70 "
+            "length_mm=700 heading_mrad=0 wheel_scale_x100=1 wheel_sep_x100=1 "
+            "flags=0x0001",
+            sector_header,
+        ]
+        for index in range(70):
+            big_lines.append(
+                f"RT_SECTOR,{index},{index * 10},10,0,0,0,0,0,0,0,0,10,0,0,0x0000,0"
+            )
+        big_log = debug_log.parse_stream(big_lines)
+        big_dash = base / "rtmap-big.svg"
+        big_split = base / "rtmap-big-panels"
+        big_result = build_dashboard(
+            big_log,
+            big_dash,
+            split=True,
+            split_dir=big_split,
+            title=title,
+            label="exotic",
+        )
+        big_text = big_dash.read_text(encoding="utf-8", errors="replace")
+        check(
+            "rtmap.table_cap",
+            _attribute(big_dash, "data-rtmap-table-rows") == "64"
+            and "… 6 más" in big_text,
+            big_text[big_text.find("…") : big_text.find("…") + 20] if "…" in big_text else "",
+        )
+        check(
+            "rtmap.table_cap_split",
+            _attribute(big_split / "rtmap-sectors-table.svg", "data-points") == "70"
+            and list(big_result.panels) == list(RTMAP_PANELS),
+        )
+
     if failures:
         print(f"plot_debug_dashboard self-test: FAIL ({cases - len(failures)}/{cases})")
         for failure in failures:
@@ -1564,6 +2385,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("path", nargs="?", type=Path)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--png", action="store_true")
+    parser.add_argument("--png-split", action="store_true")
     parser.add_argument("--split", action="store_true")
     parser.add_argument("--split-dir", type=Path)
     parser.add_argument("--max-points", type=int, default=DEFAULT_MAX_POINTS)
@@ -1576,6 +2398,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         return _selftest()
     if args.path is None or (args.out is None and not args.split):
         parser.error("faltan el volcado y --out (o --split)")
+    if args.png_split and not args.split:
+        parser.error("--png-split requiere --split")
     try:
         log = debug_log.parse_file(args.path)
         result = build_dashboard(
@@ -1583,10 +2407,12 @@ def main(argv: Optional[list[str]] = None) -> int:
             args.out,
             max_points=args.max_points,
             png=args.png,
+            png_split=args.png_split,
             split=args.split,
             split_dir=args.split_dir,
             title=args.title,
             label=args.label,
+            progress=lambda message: print(message, file=sys.stderr, flush=True),
         )
     except (DashboardUnavailable, ValueError, OSError) as error:
         print(f"# dashboard,status=error,reason={error}", file=sys.stderr)

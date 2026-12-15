@@ -24,14 +24,16 @@ API:
 from __future__ import annotations
 
 import argparse
+import math
 import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Iterable, Optional, Sequence
 
 TOOLS_DIR = Path(__file__).resolve().parent
 FIXTURE = TOOLS_DIR / "fixtures" / "debug_stream.txt"
+RTMAP_FIXTURE = TOOLS_DIR / "fixtures" / "rtmap_stream.txt"
 
 CONTROL_FAMILY = "control"
 ODOMETRY_FAMILY = "odometry"
@@ -78,6 +80,19 @@ PANEL_ORDER = (
     "fan",
     "temperature",
     "ambient",
+    "rtmap-map",
+    "rtmap-profile",
+    "rtmap-sectors-table",
+)
+
+RT_SECTOR_FLAG_TURN = 0x0001
+RT_SECTOR_FLAG_LEFT = 0x0002
+RT_SECTOR_FLAG_RIGHT = 0x0004
+RT_SECTOR_FLAG_FORCED_STRAIGHT = 0x0008
+RTMAP_PANELS = (
+    "rtmap-map",
+    "rtmap-profile",
+    "rtmap-sectors-table",
 )
 
 
@@ -114,9 +129,28 @@ class Event:
 
 
 @dataclass
+class RtMap:
+    valid: bool = False
+    header_present: bool = False
+    header: dict[str, int | float | str] = field(default_factory=dict)
+    sectors: list[dict[str, int | str]] = field(default_factory=list)
+    points: list[dict[str, int | float]] = field(default_factory=list)
+    terminated: bool = False
+    sector_header_present: bool = False
+    point_header_present: bool = False
+    orphan_rows: int = 0
+    truncated_rows: int = 0
+    warnings: list[str] = field(default_factory=list)
+
+    def has_data(self) -> bool:
+        return bool(self.sectors or self.points)
+
+
+@dataclass
 class DebugLog:
     blocks: list[Block] = field(default_factory=list)
     events: list[Event] = field(default_factory=list)
+    rtmap: RtMap = field(default_factory=RtMap)
     meta: dict[str, dict[str, str]] = field(default_factory=dict)
     total_lines: int = 0
     comments: int = 0
@@ -289,6 +323,12 @@ class DebugLog:
             ):
                 names.append("ambient")
 
+        if self.rtmap.valid:
+            if self.rtmap.points or self.rtmap.sectors:
+                names.extend(("rtmap-map", "rtmap-profile"))
+            if self.rtmap.sectors:
+                names.append("rtmap-sectors-table")
+
         return [name for name in PANEL_ORDER if name in names]
 
     # ── Inventario ─────────────────────────────────────────────────────────
@@ -342,6 +382,8 @@ class DebugLog:
                 _fmt_ms(end.t_ms) if end is not None else "-",
             )
         )
+        if self.rtmap.header_present:
+            lines.append(_rtmap_inventory_line(self.rtmap))
         return lines
 
     # ── Entrada filtrada (fallback si no hay `# capture`) ──────────────────
@@ -456,6 +498,12 @@ _SANITIZE_PREFIXES = (
     "# dump,end",
     "# map,begin,",
     "# map,end",
+    "# RTMAP ",
+    "RTMAP ",
+    "# RT_SECTOR,",
+    "RT_SECTOR,",
+    "# RT_POINT,",
+    "RT_POINT,",
     "robotracer,",
     "signal,",
     "mark-raw,",
@@ -481,6 +529,8 @@ def _sanitize_line(raw: str) -> str:
         return ""
     for prefix in _SANITIZE_PREFIXES:
         index = line.find(prefix)
+        if index == 0:
+            return line
         if index > 0:
             return line[index:]
     best_other: Optional[str] = None
@@ -523,6 +573,204 @@ def _parse_robotracer(line: str) -> Optional[Event]:
     return Event(t_ms=t_ms, event=event, distance_mm=distance, source="robotracer")
 
 
+# ── Parseo RTMAP ────────────────────────────────────────────────────────────
+
+_RTMAP_RE = re.compile(r"^#?\s*RTMAP(?:\s|$)")
+
+
+def is_rtmap_line(line: str) -> bool:
+    stripped = _sanitize_line(line)
+    return bool(
+        _RTMAP_RE.match(stripped)
+        or stripped.startswith("# RT_SECTOR,")
+        or stripped.startswith("RT_SECTOR,")
+        or stripped.startswith("# RT_POINT,")
+        or stripped.startswith("RT_POINT,")
+    )
+
+
+def _parse_flags_token(token: str, sector: bool = False) -> int:
+    tok = token.strip()
+    if tok.lower().startswith(("0x", "+0x", "-0x")):
+        return int(tok, 0)
+    if sector:
+        return int(tok, 16)
+    return int(tok, 10)
+
+
+def _parse_rtmap_header(line: str) -> dict[str, int | float | str]:
+    text = line.strip()
+    if text.startswith("#"):
+        text = text[1:].strip()
+    if text.startswith("RTMAP"):
+        text = text[len("RTMAP") :].strip()
+    header: dict[str, int | float | str] = {}
+    for token in text.split():
+        key, separator, value = token.partition("=")
+        if not separator:
+            continue
+        key = key.strip()
+        value = value.strip()
+        if not key:
+            continue
+        if key == "valid":
+            try:
+                header["valid"] = int(value)
+            except ValueError:
+                header["valid"] = 0
+        elif key == "flags":
+            try:
+                flags = _parse_flags_token(value, sector=False)
+                header["flags"] = flags
+                header["flags_hex"] = f"0x{flags:04X}"
+            except ValueError:
+                header["flags"] = value
+        elif re.fullmatch(r"[+-]?\d+", value):
+            header[key] = int(value)
+        elif re.fullmatch(r"[+-]?(?:\d+\.\d*|\.\d+)", value):
+            header[key] = float(value)
+        else:
+            header[key] = value
+    return header
+
+
+def _parse_rt_sector_row(payload: str, columns: Sequence[str], rtmap: RtMap) -> bool:
+    fields = _split(payload)
+    if len(fields) != len(columns):
+        rtmap.truncated_rows += 1
+        return False
+    record: dict[str, int | str] = {}
+    try:
+        for name, token in zip(columns, fields):
+            if name == "flags":
+                flags = _parse_flags_token(token, sector=True)
+                record["flags"] = flags
+                record["flags_hex"] = f"0x{flags:04X}"
+            else:
+                record[name] = int(token)
+    except (ValueError, TypeError):
+        rtmap.truncated_rows += 1
+        return False
+    if "flags" not in record:
+        record["flags"] = 0
+        record["flags_hex"] = "0x0000"
+    rtmap.sectors.append(record)
+    return True
+
+
+def _parse_rt_point_row(payload: str, columns: Sequence[str], rtmap: RtMap) -> bool:
+    fields = _split(payload)
+    if len(fields) != len(columns):
+        rtmap.truncated_rows += 1
+        return False
+    record: dict[str, int | float] = {}
+    try:
+        for name, token in zip(columns, fields):
+            if name == "idx":
+                record[name] = int(token)
+            else:
+                record[name] = float(token)
+    except (ValueError, TypeError):
+        rtmap.truncated_rows += 1
+        return False
+    rtmap.points.append(record)
+    return True
+
+
+def _rtmap_warnings(rtmap: RtMap) -> list[str]:
+    if not rtmap.header_present or not rtmap.valid:
+        return []
+    header = rtmap.header
+    warnings: list[str] = []
+    expected_points = header.get("samples")
+    if isinstance(expected_points, (int, float)) and int(expected_points) != len(rtmap.points):
+        warnings.append("samples_mismatch")
+    expected_sectors = header.get("sectors")
+    if isinstance(expected_sectors, (int, float)) and int(expected_sectors) != len(rtmap.sectors):
+        warnings.append("sectors_mismatch")
+    length_mm = header.get("length_mm")
+    length_sum = sum(int(s.get("length_mm", 0)) for s in rtmap.sectors)
+    if isinstance(length_mm, (int, float)) and int(length_mm) != length_sum:
+        warnings.append("length_mismatch")
+    heading_mrad = header.get("heading_mrad")
+    heading_sum = round(
+        sum(float(s.get("heading_ddeg", 0)) for s in rtmap.sectors) * math.pi / 1.8
+    )
+    if isinstance(heading_mrad, (int, float)) and abs(int(heading_mrad) - heading_sum) > 1:
+        warnings.append("heading_mismatch")
+    if (
+        isinstance(expected_sectors, (int, float))
+        and int(expected_sectors) > 0
+        and not rtmap.sector_header_present
+    ):
+        warnings.append("missing_sector_header")
+    if (
+        isinstance(expected_points, (int, float))
+        and int(expected_points) > 0
+        and not rtmap.point_header_present
+    ):
+        warnings.append("missing_point_header")
+    numeric_keys = (
+        "gen",
+        "interval_mm",
+        "samples",
+        "sectors",
+        "length_mm",
+        "heading_mrad",
+        "wheel_scale_x100",
+        "wheel_sep_x100",
+        "flags",
+    )
+    if any(
+        key in header and not isinstance(header[key], (int, float))
+        for key in numeric_keys
+    ):
+        warnings.append("invalid_header")
+    if rtmap.orphan_rows > 0:
+        warnings.append("orphan_rows")
+    if rtmap.truncated_rows > 0:
+        warnings.append("truncated_rows")
+    return warnings
+
+
+def _rtmap_inventory_line(rtmap: RtMap) -> str:
+    if not rtmap.header_present:
+        return ""
+    if not rtmap.valid:
+        return "# rtmap,valid=0,header_present=1,terminated=1,warnings=-"
+    header = rtmap.header
+    length_sum = sum(int(s.get("length_mm", 0)) for s in rtmap.sectors)
+    heading_sum = round(
+        sum(float(s.get("heading_ddeg", 0)) for s in rtmap.sectors) * math.pi / 1.8
+    )
+    flags = header.get("flags", 0)
+    flags_hex = header.get("flags_hex") or (
+        f"0x{int(flags):04X}" if isinstance(flags, (int, float)) else "0x0000"
+    )
+    warnings = ",".join(rtmap.warnings) if rtmap.warnings else "-"
+    return (
+        "# rtmap,valid=1,header_present=1,terminated={},gen={},sectors={},"
+        "expected_sectors={},points={},expected_points={},length_mm={},"
+        "length_sum_mm={},heading_mrad={},heading_sum_mrad={},flags={},"
+        "orphans={},truncated={},warnings={}".format(
+            int(rtmap.terminated),
+            header.get("gen", "-"),
+            len(rtmap.sectors),
+            header.get("sectors", "-"),
+            len(rtmap.points),
+            header.get("samples", "-"),
+            header.get("length_mm", "-"),
+            length_sum,
+            header.get("heading_mrad", "-"),
+            heading_sum,
+            flags_hex,
+            rtmap.orphan_rows,
+            rtmap.truncated_rows,
+            warnings,
+        )
+    )
+
+
 # ── Parseo ──────────────────────────────────────────────────────────────────
 
 
@@ -538,6 +786,8 @@ def parse_stream(lines: Iterable[str]) -> DebugLog:
     )
     current: Optional[Block] = None
     in_map = False
+    rt_sector_cols: Optional[list[str]] = None
+    rt_point_cols: Optional[list[str]] = None
 
     for raw in lines:
         log.total_lines += 1
@@ -556,6 +806,8 @@ def parse_stream(lines: Iterable[str]) -> DebugLog:
                 if current is not None:
                     current.terminated = True
                     current = None
+                if log.rtmap.header_present and not log.rtmap.terminated:
+                    log.rtmap.terminated = True
             elif key == "map_begin":
                 in_map = True
             elif key == "map_end":
@@ -564,6 +816,57 @@ def parse_stream(lines: Iterable[str]) -> DebugLog:
             handled = True
             break
         if handled:
+            continue
+
+        rt_is_header = bool(_RTMAP_RE.match(stripped))
+        rt_is_sector_header = stripped.startswith("# RT_SECTOR,")
+        rt_is_point_header = stripped.startswith("# RT_POINT,")
+        rt_is_sector_row = stripped.startswith("RT_SECTOR,")
+        rt_is_point_row = stripped.startswith("RT_POINT,")
+        if (
+            rt_is_header
+            or rt_is_sector_header
+            or rt_is_point_header
+            or rt_is_sector_row
+            or rt_is_point_row
+        ):
+            if current is not None:
+                current.terminated = True
+                current = None
+            in_map = False
+            if rt_is_header:
+                if log.rtmap.header_present and not log.rtmap.terminated:
+                    log.rtmap.terminated = True
+                log.rtmap = RtMap()
+                log.rtmap.header = _parse_rtmap_header(stripped)
+                log.rtmap.header_present = True
+                log.rtmap.valid = log.rtmap.header.get("valid") == 1
+                if not log.rtmap.valid:
+                    log.rtmap.terminated = True
+                rt_sector_cols = None
+                rt_point_cols = None
+            elif rt_is_sector_header:
+                payload = stripped[len("# RT_SECTOR,"):]
+                rt_sector_cols = _split(payload)
+                log.rtmap.sector_header_present = True
+            elif rt_is_point_header:
+                payload = stripped[len("# RT_POINT,"):]
+                rt_point_cols = _split(payload)
+                log.rtmap.point_header_present = True
+            elif rt_is_sector_row:
+                payload = stripped[len("RT_SECTOR,"):]
+                if not log.rtmap.sector_header_present or rt_sector_cols is None:
+                    log.rtmap.orphan_rows += 1
+                    log.ignored_lines += 1
+                elif not _parse_rt_sector_row(payload, rt_sector_cols, log.rtmap):
+                    log.discarded_lines += 1
+            else:
+                payload = stripped[len("RT_POINT,"):]
+                if not log.rtmap.point_header_present or rt_point_cols is None:
+                    log.rtmap.orphan_rows += 1
+                    log.ignored_lines += 1
+                elif not _parse_rt_point_row(payload, rt_point_cols, log.rtmap):
+                    log.discarded_lines += 1
             continue
 
         if stripped.startswith("#"):
@@ -587,6 +890,8 @@ def parse_stream(lines: Iterable[str]) -> DebugLog:
         if kind is not None:
             if current is not None:
                 current.terminated = True
+            if log.rtmap.header_present and not log.rtmap.terminated:
+                log.rtmap.terminated = True
             in_map = False
             current = Block(
                 index=len(log.blocks) + 1,
@@ -624,6 +929,7 @@ def parse_stream(lines: Iterable[str]) -> DebugLog:
 
     if current is not None:
         current.terminated = False
+    log.rtmap.warnings = _rtmap_warnings(log.rtmap)
 
     _add_map_events(log)
     return log
@@ -1015,6 +1321,179 @@ def _selftest() -> int:
         barometer.panels()
         == ["pressure", "suction", "fan", "temperature", "ambient"],
         str(barometer.panels()),
+    )
+
+    # 14) RTMAP: fixture valido, valid=0, vacio y ausencia.
+    if not RTMAP_FIXTURE.exists():
+        check("rtmap.fixture_exists", False, str(RTMAP_FIXTURE))
+    else:
+        rtlog = parse_file(RTMAP_FIXTURE)
+        rtmap = rtlog.rtmap
+        check("rtmap.valid", rtmap.valid and rtmap.header_present)
+        check("rtmap.terminated", rtmap.terminated and rtlog.has_dump_end)
+        check("rtmap.header", rtmap.header.get("gen") == 7 and rtmap.header.get("flags") == 1)
+        check(
+            "rtmap.flags_hex",
+            rtmap.header.get("flags_hex") == "0x0001",
+            str(rtmap.header.get("flags_hex")),
+        )
+        check("rtmap.counts", len(rtmap.sectors) == 6 and len(rtmap.points) == 120)
+        check(
+            "rtmap.points",
+            rtmap.points[0]["idx"] == 0
+            and rtmap.points[-1]["idx"] == 119
+            and (rtmap.points[0]["x_mm"], rtmap.points[0]["y_mm"])
+            != (rtmap.points[-1]["x_mm"], rtmap.points[-1]["y_mm"]),
+        )
+        check(
+            "rtmap.sector_flags",
+            rtmap.sectors[0]["flags"] == 0
+            and rtmap.sectors[1]["flags"] == 3
+            and rtmap.sectors[1]["flags_hex"] == "0x0003"
+            and rtmap.sectors[4]["flags"] == 8,
+        )
+        check("rtmap.no_warnings", rtmap.warnings == [], str(rtmap.warnings))
+        check(
+            "rtmap.panels",
+            rtlog.panels()[-3:] == list(RTMAP_PANELS)
+            and len(rtlog.panels()) == 12,
+            str(rtlog.panels()),
+        )
+        inventory = "\n".join(rtlog.inventory_lines())
+        check(
+            "rtmap.inventory",
+            "# rtmap,valid=1" in inventory
+            and "sectors=6,expected_sectors=6" in inventory
+            and "points=120,expected_points=120" in inventory
+            and "warnings=-" in inventory,
+            inventory,
+        )
+        check(
+            "rtmap.parse_equivalent",
+            len(parse_stream(RTMAP_FIXTURE.read_text(encoding="utf-8").splitlines()).rtmap.points)
+            == len(rtmap.points),
+        )
+
+    invalid = parse_stream(["# RTMAP valid=0"])
+    check(
+        "rtmap.invalid",
+        not invalid.rtmap.valid
+        and invalid.rtmap.header_present
+        and invalid.rtmap.terminated
+        and not invalid.rtmap.has_data()
+        and not any(name.startswith("rtmap-") for name in invalid.panels()),
+    )
+    empty = parse_stream(
+        [
+            "# RTMAP valid=1 gen=1 interval_mm=10 samples=0 sectors=0 "
+            "length_mm=0 heading_mrad=0 wheel_scale_x100=1 wheel_sep_x100=1 "
+            "flags=0x0000"
+        ]
+    )
+    check(
+        "rtmap.empty",
+        empty.rtmap.valid
+        and not empty.rtmap.has_data()
+        and not any(name.startswith("rtmap-") for name in empty.panels()),
+    )
+    no_rt = parse_file(FIXTURE)
+    check(
+        "rtmap.absent",
+        not no_rt.rtmap.header_present
+        and not any(name.startswith("rtmap-") for name in no_rt.panels())
+        and "# rtmap," not in "\n".join(no_rt.inventory_lines()),
+    )
+
+    # 15) RTMAP binario, truncado, coherencia, flags hex y macroarray abierto.
+    macro_header = (
+        "t,mark0,mark1,mark2,mark3,mark_left,mark_right,phase,mm,battery_mv,thr2,thr3"
+    )
+    macro_row = "0,0,0,0,0,1,0,0,0,11800,700,650"
+    rt_mismatch = parse_stream(
+        [
+            macro_header,
+            macro_row,
+            binary + "# RTMAP valid=1 gen=1 interval_mm=10 samples=2 sectors=1 "
+            "length_mm=100 heading_mrad=1745 wheel_scale_x100=1 wheel_sep_x100=2 "
+            "flags=0x00ab",
+            binary + "# RT_SECTOR,idx,entry_mm,length_mm,entry_x_cm,entry_y_cm,"
+            "entry_theta_ddeg,exit_x_cm,exit_y_cm,exit_theta_ddeg,heading_ddeg,"
+            "radius_mm,chord_mm,samples,slip_count,flags,mean_omega_crads",
+            binary + "RT_SECTOR,0,0,100,0,0,0,10,0,0,1000,0,100,10,0,0x0003,0",
+            "RT_SECTOR,1,truncado",
+            binary + "# RT_POINT,idx,x_mm,y_mm,theta_deg,omega_rads",
+            binary + "RT_POINT,0,0,0,0,0",
+            "RT_POINT,1,10,0,0,0.1",
+            "RT_POINT,2,20,0,0,0.2",
+        ]
+    )
+    check(
+        "rtmap.binary",
+        rt_mismatch.rtmap.valid
+        and rt_mismatch.rtmap.header.get("flags") == 0xAB
+        and rt_mismatch.rtmap.header.get("flags_hex") == "0x00AB"
+        and rt_mismatch.rtmap.sectors[0]["flags"] == 3
+        and len(rt_mismatch.rtmap.points) == 3,
+    )
+    check(
+        "rtmap.mismatch_warnings",
+        rt_mismatch.rtmap.warnings
+        == ["samples_mismatch", "truncated_rows"],
+        str(rt_mismatch.rtmap.warnings),
+    )
+    check(
+        "rtmap.truncated_counts",
+        rt_mismatch.rtmap.truncated_rows == 1
+        and rt_mismatch.discarded_lines == 1,
+    )
+    check(
+        "rtmap.macro_block_intact",
+        len(rt_mismatch.blocks) == 1
+        and rt_mismatch.blocks[0].kind == "macroarray"
+        and rt_mismatch.blocks[0].samples() == 1
+        and rt_mismatch.blocks[0].truncated_rows == 0
+        and rt_mismatch.blocks[0].terminated,
+    )
+    orphan = parse_stream(
+        [
+            "# RTMAP valid=1 gen=1 interval_mm=10 samples=0 sectors=1 length_mm=0 "
+            "heading_mrad=0 wheel_scale_x100=1 wheel_sep_x100=1 flags=0x0000",
+            "RT_SECTOR,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0x0000,0",
+        ]
+    )
+    check(
+        "rtmap.orphan",
+        orphan.rtmap.orphan_rows == 1
+        and orphan.ignored_lines == 1
+        and "orphan_rows" in orphan.rtmap.warnings
+        and "missing_sector_header" in orphan.rtmap.warnings,
+        str(orphan.rtmap.warnings),
+    )
+    points_only = parse_stream(
+        [
+            "# RTMAP valid=1 gen=1 interval_mm=10 samples=1 sectors=0 "
+            "length_mm=0 heading_mrad=0 wheel_scale_x100=1 wheel_sep_x100=1 "
+            "flags=0x0001",
+            "# RT_POINT,idx,x_mm,y_mm,theta_deg,omega_rads",
+            "RT_POINT,0,0,0,0,0",
+        ]
+    )
+    check(
+        "rtmap.points_only_panels",
+        points_only.panels() == ["rtmap-map", "rtmap-profile"],
+        str(points_only.panels()),
+    )
+    corrupt = parse_stream(
+        [
+            "# RTMAP valid=1 gen=1 interval_mm=10 samples=0 sectors=0 "
+            "length_mm=abc heading_mrad=0 wheel_scale_x100=1 wheel_sep_x100=1 "
+            "flags=0x0001"
+        ]
+    )
+    check(
+        "rtmap.invalid_header_warning",
+        "invalid_header" in corrupt.rtmap.warnings,
+        str(corrupt.rtmap.warnings),
     )
 
     if failures:

@@ -1,0 +1,5 @@
+H7 theme
+H8 header
+H9 legend
+H10 layout
+plot_debug_dashboard self-test: PASS (212/212)

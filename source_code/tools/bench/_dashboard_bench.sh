@@ -12,7 +12,10 @@ cd "$PROJECT_ROOT"
 OVERLAY="tools/robotracer_overlay.py"
 BAUD=115200
 DASHBOARD_MAX_BYTES=$((20 * 1024 * 1024))
+FEATURE_LABEL="debug_dashboard"
 EXPECTED_PANELS="pose,linear-speed,wheel-speed,angular-speed,line-offset,battery,pwm,slip-gyro,heading"
+EXPECTED_PANELS_RTMAP="${EXPECTED_PANELS},rtmap-map,rtmap-profile,rtmap-sectors-table"
+BAROMETER_PANELS="pressure,suction,fan,temperature,ambient"
 
 bench_usage() {
   local test_id="$1"
@@ -26,12 +29,18 @@ Por defecto exige LOG_DEBUG_ENABLED 1 en include/config.h; no modifica firmware.
 
 Opciones:
   --dry-run           imprime pasos físicos y comandos; no abre el puerto
+  --from-file PATH    revalida un raw existente (sin puerto/config ni robot)
   --port DEV          puerto serie (defecto: /dev/ttyACM0)
   --output DIR        directorio de evidencia (defecto: ${default_out})
   --timeout S         timeout total de la captura (defecto: 300)
   --idle-timeout S    parada por inactividad (defecto: 10)
   --allow-config      permite capturar aunque LOG_DEBUG_ENABLED no sea 1
+  --require-rtmap     exige data-rtmap=valid (12 paneles; 17 con barómetro)
+  --feature-label L   etiqueta de la feature en MANIFEST (defecto: debug_dashboard)
   -h, --help          esta ayuda
+
+Con --from-file se omite el puerto y la comprobación de LOG_DEBUG_ENABLED:
+revalida el raw existente con --track, --split --png, verify y MANIFEST/run.txt.
 
 Salida: 0 PASS; 1 captura/verify/assert fallido; 2 uso/config.
 EOF
@@ -76,8 +85,47 @@ capture_command() {
     "$OVERLAY" "$port" "$BAUD" "$track" "$timeout" "$idle" "$output"
 }
 
+from_file_command() {
+  local from_file="$1"
+  local track="$2"
+  local output="$3"
+  printf 'python3 %s --from-file %s --track %s --split --png --output-dir %s' \
+    "$OVERLAY" "$from_file" "$track" "$output"
+}
+
 verify_command() {
   printf 'python3 %s --verify-artifacts <txt> <overlay> --min-rows 100 --dashboard <dashboard> --split-dir <panels> --png' "$OVERLAY"
+}
+
+print_from_file_dry_run() {
+  local test_id="$1"
+  local track="$2"
+  local from_file="$3"
+  local output="$4"
+  cat <<EOF
+${test_id} — revalidación offline desde raw existente (${track})
+
+Fuente: ${from_file}
+Salida: ${output}
+No se abre el puerto, no se exige LOG_DEBUG_ENABLED=1 y no se ejecuta el robot.
+
+Pasos:
+  1. Se lanza el entrypoint con --from-file (omite puerto y config).
+  2. Genera .txt, overlay, dashboard combinado SVG+PNG y SVG de split por panel
+     (sin PNG por panel; --png-split queda opt-in).
+  3. Ejecuta --verify-artifacts --dashboard --split-dir --png --min-rows 100 y
+     las aserciones de paneles/tamaño/RTMAP; escribe MANIFEST.md + run.txt.
+  4. Muestra el progreso de render por stderr (# dashboard,stage=...) en consola
+     y lo guarda en run.txt.
+
+Comando de revalidación:
+  $(from_file_command "$from_file" "$track" "$output")
+
+Verificación posterior:
+  $(verify_command)
+
+No se ha abierto el puerto ni se ha tocado el robot/config.
+EOF
 }
 
 print_dry_run() {
@@ -109,8 +157,8 @@ Pasos físicos:
      include/debug.h:19). LED verde al volcar (src/debug.c:112).
   6. main no emite "# dump,end": la captura termina por idle/timeout. Si no hay
      LED verde o sale rows=0/timeout, el dump se perdió: power cycle y repite.
-  7. El script verifica el dashboard completo (9 paneles, PWM/ruedas/slip-gyro),
-     tamaño <=20 MiB y escribe MANIFEST.md + run.txt.
+  7. El script verifica el dashboard completo (9/12 paneles, 17 con barómetro
+     debug), tamaño <=20 MiB y escribe MANIFEST.md + run.txt.
 
 Comando de captura:
   $(capture_command "$port" "$track" "$timeout" "$idle" "$output")
@@ -136,6 +184,7 @@ write_manifest() {
   local panels="${11}"
   local raw="${12}"
   local dashboard_png="${13}"
+  local from_file="${14}"
   local md5_dashboard=""
   local files=""
   if [ -n "$dashboard" ] && [ -f "$dashboard" ]; then
@@ -147,10 +196,17 @@ write_manifest() {
   [ -n "$dashboard_png" ] && files="${files}\`$(basename "$dashboard_png")\` "
   [ -n "$raw" ] && files="${files}\`$(basename "$raw")\` "
   [ -n "$panels" ] && files="${files}\`$(basename "$panels")/\`"
+  local origin="Captura real generada por"
+  local from_note=""
+  if [ -n "$from_file" ]; then
+    origin="Revalidación offline desde raw existente (sin robot) con"
+    from_note="- Fuente: raw existente \`${from_file}\`; no se abrió el puerto ni se ejecutó robot. Progreso de render por stderr (\`# dashboard,stage=...\`) mostrado en consola y guardado en \`run.txt\`.
+"
+  fi
   cat > "${out}/MANIFEST.md" <<EOF
-# MANIFEST — debug_dashboard F2 — ${test_id} (${track})
+# MANIFEST — ${FEATURE_LABEL} F2 — ${test_id} (${track})
 
-> Captura real generada por \`tools/bench/${test_id}.sh\`.
+> ${origin} \`tools/bench/${test_id}.sh\`.
 > Commit: \`${commit}\` · Fecha: $(date -Iseconds)
 > Resultado: **${result}**
 
@@ -166,9 +222,11 @@ ${verify_cmd}
 
 ## Notas
 
-- Captura con \`--raw --png --split\`; el dashboard combinado debe tener 9
-  paneles (incluidos \`pwm\`, \`wheel-speed\` y \`slip-gyro\`) y quedar <=20 MiB.
-- \`run.txt\` guarda comando, stdout/stderr, rc, verificación y \`git status\`.
+- ${test_id} usa \`--png --split\`: PNG del dashboard combinado y SVG por panel;
+  los PNG de split son opt-in con \`--png-split\`. El dashboard combinado debe
+  tener 9/12 paneles (17 con barómetro debug; incluidos pwm/wheel-speed/slip-gyro
+  y los rtmap-*) y quedar <=20 MiB; el split debe tener un SVG por panel.
+${from_note}- \`run.txt\` guarda comando, stdout/stderr, rc, verificación y el \`git status\` inicial (inicio de la ejecución).
 - Sin robot/pista o sin \`LOG_DEBUG_ENABLED 1\`, F2 queda pendiente/bloqueada;
   este script no modifica firmware.
 EOF
@@ -186,6 +244,9 @@ bench_main() {
   local idle=10
   local allow_config=0
   local dry_run=0
+  local require_rtmap=0
+  local from_file=""
+  local feature_label="$FEATURE_LABEL"
 
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -207,6 +268,15 @@ bench_main() {
         shift 2
         ;;
       --allow-config) allow_config=1; shift ;;
+      --require-rtmap) require_rtmap=1; shift ;;
+      --from-file)
+        from_file="${2:?falta valor para --from-file}"
+        shift 2
+        ;;
+      --feature-label)
+        feature_label="${2:?falta valor para --feature-label}"
+        shift 2
+        ;;
       -h|--help)
         bench_usage "$test_id" "$track" "$default_out"
         exit 0
@@ -228,55 +298,92 @@ bench_main() {
     exit 2
   fi
 
-  require_tools
-  local config
-  config="$(config_value)"
-  [ -n "$config" ] || config="?"
+  if [ -n "$from_file" ] && [ ! -f "$from_file" ]; then
+    echo "error: no existe el raw para --from-file: ${from_file}" >&2
+    exit 2
+  fi
 
-  local capture_cmd
-  capture_cmd="$(capture_command "$port" "$track" "$timeout" "$idle" "$output")"
-  local capture=(
-    python3 "$OVERLAY" --port "$port" --baud "$BAUD" --track "$track"
-    --raw --png --split --timeout "$timeout" --idle-timeout "$idle"
-    --output-dir "$output"
-  )
+  FEATURE_LABEL="$feature_label"
+  require_tools
+  local config=""
+  local capture_cmd=""
+  local -a capture=()
+  if [ -n "$from_file" ]; then
+    capture_cmd="$(from_file_command "$from_file" "$track" "$output")"
+    capture=(
+      python3 "$OVERLAY" --from-file "$from_file" --track "$track"
+      --split --png --output-dir "$output"
+    )
+  else
+    config="$(config_value)"
+    [ -n "$config" ] || config="?"
+    capture_cmd="$(capture_command "$port" "$track" "$timeout" "$idle" "$output")"
+    capture=(
+      python3 "$OVERLAY" --port "$port" --baud "$BAUD" --track "$track"
+      --raw --png --split --timeout "$timeout" --idle-timeout "$idle"
+      --output-dir "$output"
+    )
+  fi
 
   if [ "$dry_run" -eq 1 ]; then
-    print_dry_run "$test_id" "$track" "$port" "$output" "$timeout" "$idle" "$config"
+    if [ -n "$from_file" ]; then
+      print_from_file_dry_run "$test_id" "$track" "$from_file" "$output"
+    else
+      print_dry_run "$test_id" "$track" "$port" "$output" "$timeout" "$idle" "$config"
+    fi
     exit 0
   fi
 
-  if [ "$config" != "1" ] && [ "$allow_config" -eq 0 ]; then
-    cat >&2 <<EOF
+  if [ -z "$from_file" ]; then
+    if [ "$config" != "1" ] && [ "$allow_config" -eq 0 ]; then
+      cat >&2 <<EOF
 error: LOG_DEBUG_ENABLED=${config} en include/config.h:69.
 Edita temporalmente a LOG_DEBUG_ENABLED 1 (perfil debug), ejecuta ${test_id} y
 revierte a 0 antes del gate. Este script no modifica firmware.
 EOF
-    exit 2
-  fi
-  if [ "$config" != "1" ]; then
-    echo "aviso: LOG_DEBUG_ENABLED=${config}; --allow-config permite continuar" >&2
+      exit 2
+    fi
+    if [ "$config" != "1" ]; then
+      echo "aviso: LOG_DEBUG_ENABLED=${config}; --allow-config permite continuar" >&2
+    fi
   fi
 
   mkdir -p "$output"
   local run_log="${output}/run.txt"
+  local initial_git_status
+  initial_git_status="$(git status --short 2>/dev/null || true)"
   local commit
   commit="$(git rev-parse --short HEAD 2>/dev/null || echo '-')"
   {
-    echo "# ${test_id} — debug_dashboard F2 (${track})"
-    echo "# fecha: $(date -Iseconds)"
-    echo "# commit: ${commit}"
-    echo "# config: LOG_DEBUG_ENABLED=${config}"
+    if [ -n "$from_file" ]; then
+      echo "# ${test_id} — debug_dashboard F2 revalidación desde raw (${track})"
+      echo "# fecha: $(date -Iseconds)"
+      echo "# commit: ${commit}"
+      echo "# fuente: raw=${from_file}"
+    else
+      echo "# ${test_id} — debug_dashboard F2 (${track})"
+      echo "# fecha: $(date -Iseconds)"
+      echo "# commit: ${commit}"
+      echo "# config: LOG_DEBUG_ENABLED=${config}"
+    fi
     echo "\$ ${capture_cmd}"
   } > "$run_log"
 
   local stdout_file stderr_file rc
   stdout_file="$(mktemp)"
   stderr_file="$(mktemp)"
+  local stderr_fifo_dir stderr_fifo tee_pid
+  stderr_fifo_dir="$(mktemp -d)"
+  stderr_fifo="${stderr_fifo_dir}/stderr"
+  mkfifo "$stderr_fifo"
+  tee "$stderr_file" >&2 < "$stderr_fifo" &
+  tee_pid=$!
   set +e
-  "${capture[@]}" >"$stdout_file" 2>"$stderr_file"
+  "${capture[@]}" >"$stdout_file" 2>"$stderr_fifo"
   rc=$?
   set -e
+  wait "$tee_pid" || true
+  rm -rf "$stderr_fifo_dir"
   local stdout stderr
   stdout="$(cat "$stdout_file")"
   stderr="$(cat "$stderr_file")"
@@ -288,8 +395,8 @@ EOF
     echo "## stderr"
     printf '%s\n' "$stderr"
     echo "## rc=${rc}"
-    echo "## git status --short"
-    git status --short || true
+    echo "## git status --short (inicio)"
+    printf '%s\n' "$initial_git_status"
   } >> "$run_log"
 
   local failures=()
@@ -305,12 +412,19 @@ EOF
   split="$(summary_field "$stdout" split)"
   stop="$(summary_field "$stdout" stop)"
   raw=""
-  [ -n "$txt" ] && [ "$txt" != "-" ] && raw="${txt%.txt}-raw.txt"
+  if [ -n "$from_file" ]; then
+    raw="$from_file"
+  elif [ -n "$txt" ] && [ "$txt" != "-" ]; then
+    raw="${txt%.txt}-raw.txt"
+  fi
 
   [ -n "$stop" ] || failures+=("sin stop en el resumen")
   case "$stop" in
     dump_end|idle|"") ;;
-    *) failures+=("stop=${stop}; se esperaba dump_end o idle") ;;
+    eof)
+      [ -n "$from_file" ] || failures+=("stop=eof en captura en vivo")
+      ;;
+    *) failures+=("stop=${stop}; se esperaba dump_end, idle o eof (--from-file)") ;;
   esac
   for path in "$txt" "$overlay" "$dashboard" "$dashboard_png" "$raw"; do
     if [ -z "$path" ] || [ "$path" = "-" ] || [ ! -s "$path" ]; then
@@ -345,10 +459,45 @@ EOF
   fi
 
   local panels=""
+  local rtmap_status="absent"
+  local expected_panels="$EXPECTED_PANELS"
+  local expected_split=9
+  local -a panel_arr=()
   if [ -n "$dashboard" ] && [ -s "$dashboard" ]; then
     panels="$(sed -n 's/.*data-panels="\([^"]*\)".*/\1/p' "$dashboard" | head -n 1)"
-    if [ "$panels" != "$EXPECTED_PANELS" ]; then
-      failures+=("paneles=${panels:-<vacío>}; se esperaba ${EXPECTED_PANELS}")
+    rtmap_status="$(sed -n 's/.*data-rtmap="\([^"]*\)".*/\1/p' "$dashboard" | head -n 1)"
+    [ -n "$rtmap_status" ] || rtmap_status="absent"
+    [ "$rtmap_status" = "valid" ] && expected_panels="$EXPECTED_PANELS_RTMAP"
+    if [ "$require_rtmap" -eq 1 ] && [ "$rtmap_status" != "valid" ]; then
+      failures+=("data-rtmap=${rtmap_status}; se exigía valid")
+    fi
+    IFS=',' read -r -a panel_arr <<< "$panels"
+    if [ "${#panel_arr[@]}" -gt 0 ]; then
+      expected_split=${#panel_arr[@]}
+    fi
+    local panels_ok=1
+    for required_panel in ${expected_panels//,/ }; do
+      local found=0
+      for panel in "${panel_arr[@]}"; do
+        if [ "$panel" = "$required_panel" ]; then
+          found=1
+          break
+        fi
+      done
+      [ "$found" -eq 1 ] || panels_ok=0
+    done
+    for panel in "${panel_arr[@]}"; do
+      local allowed=0
+      for candidate in ${expected_panels//,/ } ${BAROMETER_PANELS//,/ }; do
+        if [ "$panel" = "$candidate" ]; then
+          allowed=1
+          break
+        fi
+      done
+      [ "$allowed" -eq 1 ] || panels_ok=0
+    done
+    if [ "$panels_ok" -ne 1 ]; then
+      failures+=("paneles=${panels:-<vacío>}; se esperaba ${expected_panels} + barómetro opcional (data-rtmap=${rtmap_status})")
     fi
     local size
     size="$(wc -c < "$dashboard" | tr -d ' ')"
@@ -358,11 +507,10 @@ EOF
   fi
 
   if [ -n "$split" ] && [ -d "$split" ]; then
-    local svg_count png_count
+    local svg_count
     svg_count="$(find "$split" -maxdepth 1 -name '*.svg' | wc -l | tr -d ' ')"
-    png_count="$(find "$split" -maxdepth 1 -name '*.png' | wc -l | tr -d ' ')"
-    if [ "$svg_count" -ne 9 ] || [ "$png_count" -ne 9 ]; then
-      failures+=("split svg=${svg_count} png=${png_count}; se esperaban 9+9")
+    if [ "$svg_count" -ne "$expected_split" ]; then
+      failures+=("split svg=${svg_count}; se esperaban ${expected_split} (PNG por panel es opt-in con --png-split)")
     fi
   fi
 
@@ -380,7 +528,7 @@ EOF
 
   write_manifest "$output" "$test_id" "$track" "$commit" "$result" \
     "$capture_cmd" "$(verify_command)" "$txt" "$overlay" "$dashboard" \
-    "$split" "$raw" "$dashboard_png"
+    "$split" "$raw" "$dashboard_png" "$from_file"
 
   if [ "$result" != "PASS" ]; then
     echo "FAIL (${test_id}): ${failures[*]}" >&2

@@ -1,0 +1,42 @@
+## H1 — parser completo
+$ python3 tools/debug_log.py --self-test
+debug_log self-test: PASS (54/54)
+## H2 — dashboard
+$ python3 tools/plot_debug_dashboard.py --self-test
+H7 theme
+H8 header
+H9 legend
+H10 layout
+plot_debug_dashboard self-test: PASS (212/212)
+## H3 — entrypoint y verify
+$ python3 tools/robotracer_overlay.py --self-test
+VERIFY: PASS (25 checks, rows=361, txt=/tmp/tmp0z429ang/exotic.txt, overlay=/tmp/tmp0z429ang/exotic-overlay.svg, plot=-)
+VERIFY: PASS (25 checks, rows=361, txt=/tmp/tmp0z429ang/opr.txt, overlay=/tmp/tmp0z429ang/opr-overlay.svg, plot=-)
+VERIFY: PASS (38 checks, rows=361, txt=/tmp/tmp0z429ang/cli-default/exotic-20261215-161756.txt, overlay=/tmp/tmp0z429ang/cli-default/exotic-20261215-161756-overlay.svg, plot=-)
+VERIFY: PASS (29 checks, rows=361, txt=/tmp/tmp0z429ang/cli-plot/exotic-20261215-161800.txt, overlay=/tmp/tmp0z429ang/cli-plot/exotic-20261215-161800-overlay.svg, plot=/tmp/tmp0z429ang/cli-plot/exotic-20261215-161800-plot.svg)
+VERIFY: PASS (38 checks, rows=400, txt=/tmp/tmp0z429ang/cli-full/exotic-20261215-161807.txt, overlay=/tmp/tmp0z429ang/cli-full/exotic-20261215-161807-overlay.svg, plot=-)
+VERIFY: PASS (42 checks, rows=400, txt=/tmp/tmp0z429ang/cli-split/exotic-20261215-161812.txt, overlay=/tmp/tmp0z429ang/cli-split/exotic-20261215-161812-overlay.svg, plot=-)
+VERIFY: PASS (38 checks, rows=400, txt=/tmp/tmp0z429ang/cli-filtered-rerun/exotic-20261215-161828.txt, overlay=/tmp/tmp0z429ang/cli-filtered-rerun/exotic-20261215-161828-overlay.svg, plot=-)
+VERIFY: PASS (52 checks, rows=120, txt=/tmp/tmp0z429ang/cli-rtmap/exotic-20261215-161838.txt, overlay=/tmp/tmp0z429ang/cli-rtmap/exotic-20261215-161838-overlay.svg, plot=-)
+VERIFY: PASS (38 checks, rows=120, txt=/tmp/tmp0z429ang/cli-rtmap-filtered/exotic-20261215-161912.txt, overlay=/tmp/tmp0z429ang/cli-rtmap-filtered/exotic-20261215-161912-overlay.svg, plot=-)
+robotracer_overlay self-test: PASS (146/146)
+## H5 — compatibilidad (filtrado, raw, no-dashboard)
+$ python3 tools/robotracer_overlay.py --from-file tools/fixtures/debug_stream.txt --output-dir evidence/dashboard/rtmap/F1/R5/H5/filtered --track exotic --no-dashboard --quiet
+# overlay,status=ok,track=exotic,stop=dump_end,rows=799,quality=fail,dashboard=-,dashboard_png=-,split=-,txt=evidence/dashboard/rtmap/F1/R5/H5/filtered/exotic-20261215-161915.txt,overlay=evidence/dashboard/rtmap/F1/R5/H5/filtered/exotic-20261215-161915-overlay.svg,plot=-
+$ python3 tools/robotracer_overlay.py --from-file evidence/dashboard/rtmap/F1/R5/H5/filtered/exotic-20261215-161915.txt --output-dir evidence/dashboard/rtmap/F1/R5/H5/rerun --track exotic --quiet
+# dashboard,warn=filtered_input,panels=7
+# dashboard,warn=rtmap_absent,reason=filtered_input
+# overlay,status=ok,track=exotic,stop=dump_end,rows=799,quality=fail,dashboard=evidence/dashboard/rtmap/F1/R5/H5/rerun/exotic-20261215-161918-dashboard.svg,dashboard_png=-,split=-,txt=evidence/dashboard/rtmap/F1/R5/H5/rerun/exotic-20261215-161918.txt,overlay=evidence/dashboard/rtmap/F1/R5/H5/rerun/exotic-20261215-161918-overlay.svg,plot=-
+$ python3 tools/robotracer_overlay.py --verify-artifacts evidence/dashboard/rtmap/F1/R5/H5/rerun/exotic-20261215-161918.txt evidence/dashboard/rtmap/F1/R5/H5/rerun/exotic-20261215-161918-overlay.svg --min-rows 100 --dashboard evidence/dashboard/rtmap/F1/R5/H5/rerun/exotic-20261215-161918-dashboard.svg
+VERIFY: PASS (38 checks, rows=400, txt=evidence/dashboard/rtmap/F1/R5/H5/rerun/exotic-20261215-161918.txt, overlay=evidence/dashboard/rtmap/F1/R5/H5/rerun/exotic-20261215-161918-overlay.svg, plot=-)
+$ python3 tools/robotracer_overlay.py --from-file tools/fixtures/overlay_stream.txt --output-dir evidence/dashboard/rtmap/F1/R5/H5/legacy --track exotic --quiet
+# dashboard,warn=filtered_input,panels=5
+# dashboard,warn=rtmap_absent,reason=filtered_input
+# overlay,status=ok,track=exotic,stop=dump_end,rows=365,quality=fail,dashboard=evidence/dashboard/rtmap/F1/R5/H5/legacy/exotic-20261215-161923-dashboard.svg,dashboard_png=-,split=-,txt=evidence/dashboard/rtmap/F1/R5/H5/legacy/exotic-20261215-161923.txt,overlay=evidence/dashboard/rtmap/F1/R5/H5/legacy/exotic-20261215-161923-overlay.svg,plot=-
+$ python3 tools/robotracer_overlay.py --verify-artifacts evidence/dashboard/rtmap/F1/R5/H5/legacy/exotic-20261215-161923.txt evidence/dashboard/rtmap/F1/R5/H5/legacy/exotic-20261215-161923-overlay.svg --min-rows 100 --dashboard evidence/dashboard/rtmap/F1/R5/H5/legacy/exotic-20261215-161923-dashboard.svg
+VERIFY: PASS (38 checks, rows=361, txt=evidence/dashboard/rtmap/F1/R5/H5/legacy/exotic-20261215-161923.txt, overlay=evidence/dashboard/rtmap/F1/R5/H5/legacy/exotic-20261215-161923-overlay.svg, plot=-)
+$ python3 tools/robotracer_overlay.py --from-file tools/fixtures/debug_stream.txt --output-dir evidence/dashboard/rtmap/F1/R5/H5/nodash --track exotic --no-dashboard --quiet
+# overlay,status=ok,track=exotic,stop=dump_end,rows=799,quality=fail,dashboard=-,dashboard_png=-,split=-,txt=evidence/dashboard/rtmap/F1/R5/H5/nodash/exotic-20261215-161927.txt,overlay=evidence/dashboard/rtmap/F1/R5/H5/nodash/exotic-20261215-161927-overlay.svg,plot=-
+$ python3 tools/robotracer_overlay.py --from-file tools/fixtures/debug_stream.txt --output-dir evidence/dashboard/rtmap/F1/R5/H5/raw --track exotic --raw --no-dashboard --quiet
+# overlay,status=ok,track=exotic,stop=dump_end,rows=799,quality=fail,dashboard=-,dashboard_png=-,split=-,txt=evidence/dashboard/rtmap/F1/R5/H5/raw/exotic-20261215-161931.txt,overlay=evidence/dashboard/rtmap/F1/R5/H5/raw/exotic-20261215-161931-overlay.svg,plot=-
+VERIFY: PASS (host)

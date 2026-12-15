@@ -1,32 +1,43 @@
 #!/usr/bin/env bash
 # Pruebas host/e2e del dashboard de debug (F1).
 #
-# Uso: tools/verify_dashboard.sh [host|e2e|all] [EVIDENCIA [ARTEFACTOS]]
+# Uso: tools/verify_dashboard.sh [host|e2e|all|rtmap] [EVIDENCIA [ARTEFACTOS]]
 #   host  H1-H3 (self-tests) + H5 (compatibilidad con .txt filtrado y --raw)
-#   e2e   H4 (fixture: default, --split --png, --no-dashboard) + overlays intactos
+#   e2e   H4 (fixture: default, --split --png (PNG combinado + SVG split),
+#         --no-dashboard) + overlays intactos
 #   all   host y e2e
+#   rtmap R4: fixture RTMAP, default + --split --png (SVG split; PNG combinado)
+#             + verify condicional
 #
 # Por defecto: EVIDENCIA=evidence/dashboard/F1 y ARTEFACTOS=$EVIDENCIA/H4.
+# Con rtmap: EVIDENCIA=evidence/dashboard/rtmap/F1/R4 y ARTEFACTOS=$EVIDENCIA/artifacts.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 MODE="${1:-all}"
 case "$MODE" in
-  host|e2e|all) ;;
+  host|e2e|all|rtmap) ;;
   *)
-    echo "uso: tools/verify_dashboard.sh [host|e2e|all] [EVIDENCIA [ARTEFACTOS]]" >&2
+    echo "uso: tools/verify_dashboard.sh [host|e2e|all|rtmap] [EVIDENCIA [ARTEFACTOS]]" >&2
     exit 2
     ;;
 esac
 
-EVIDENCE="${2:-evidence/dashboard/F1}"
-ARTEFACTOS="${3:-$EVIDENCE/H4}"
+if [ "$MODE" = "rtmap" ]; then
+  EVIDENCE="${2:-evidence/dashboard/rtmap/F1/R4}"
+  ARTEFACTOS="${3:-$EVIDENCE/artifacts}"
+else
+  EVIDENCE="${2:-evidence/dashboard/F1}"
+  ARTEFACTOS="${3:-$EVIDENCE/H4}"
+fi
 HOST_LOG="$EVIDENCE/host.txt"
 E2E_LOG="$EVIDENCE/e2e.txt"
+R4_LOG="$EVIDENCE/rtmap.txt"
 H5_DIR="$EVIDENCE/H5"
 OVERLAY="tools/robotracer_overlay.py"
 DEBUG_FIXTURE="tools/fixtures/debug_stream.txt"
+RTMAP_FIXTURE="tools/fixtures/rtmap_stream.txt"
 LEGACY_FIXTURE="tools/fixtures/overlay_stream.txt"
 mkdir -p "$EVIDENCE"
 
@@ -101,6 +112,10 @@ h5_suite() {
   record "$HOST_LOG" "$out"
   if ! grep -q "filtered_input" "$H5_DIR/rerun.err"; then
     record "$HOST_LOG" "FAIL (H5.2): falta el aviso filtered_input"
+    ok=1
+  fi
+  if ! grep -q "rtmap_absent" "$H5_DIR/rerun.err"; then
+    record "$HOST_LOG" "FAIL (H5.2): falta el aviso rtmap_absent"
     ok=1
   fi
   txt=$(parse_summary "$out" txt)
@@ -204,7 +219,7 @@ e2e_suite() {
     fi
   fi
 
-  # H4.2: --split --png -> dashboard + paneles SVG/PNG.
+  # H4.2: --split --png -> PNG combinado + 9 SVG de split (sin PNG por panel).
   echo "\$ python3 $OVERLAY --from-file $DEBUG_FIXTURE --output-dir $ARTEFACTOS/split --track exotic --split --png --quiet" | tee -a "$E2E_LOG"
   if ! out=$(python3 "$OVERLAY" --from-file "$DEBUG_FIXTURE" \
       --output-dir "$ARTEFACTOS/split" --track exotic --split --png --quiet 2>>"$E2E_LOG"); then
@@ -221,6 +236,13 @@ e2e_suite() {
       record "$E2E_LOG" "FAIL (H4.2): faltan dashboard_png/split"
       ok=1
     else
+      local svg_count png_count
+      svg_count=$(find "$split" -maxdepth 1 -name '*.svg' | wc -l | tr -d ' ')
+      png_count=$(find "$split" -maxdepth 1 -name '*.png' | wc -l | tr -d ' ')
+      if [ "$svg_count" -ne 9 ] || [ "$png_count" -ne 0 ]; then
+        record "$E2E_LOG" "FAIL (H4.2): split svg=$svg_count png=$png_count; se esperaban 9 SVG (PNG por panel es opt-in con --png-split)"
+        ok=1
+      fi
       run_step "$E2E_LOG" python3 "$OVERLAY" --verify-artifacts "$txt" "$overlay" \
         --min-rows 100 --dashboard "$dash" --split-dir "$split" --png || ok=1
     fi
@@ -262,12 +284,97 @@ e2e_suite() {
   return 1
 }
 
+rtmap_suite() {
+  local ok=0
+  local out txt overlay dash png split
+  : > "$R4_LOG"
+  rm -rf "$ARTEFACTOS"
+  mkdir -p "$ARTEFACTOS/default" "$ARTEFACTOS/split"
+
+  # R4.1: default con fixture RTMAP -> 12 paneles + verify condicional.
+  echo "\$ python3 $OVERLAY --from-file $RTMAP_FIXTURE --output-dir $ARTEFACTOS/default --track exotic --quiet" | tee -a "$R4_LOG"
+  if ! out=$(python3 "$OVERLAY" --from-file "$RTMAP_FIXTURE" \
+      --output-dir "$ARTEFACTOS/default" --track exotic --quiet 2>>"$R4_LOG"); then
+    record "$R4_LOG" "FAIL (R4.1): la captura RTMAP por defecto devolvio error"
+    ok=1
+  else
+    record "$R4_LOG" "$out"
+    txt=$(parse_summary "$out" txt)
+    overlay=$(parse_summary "$out" overlay)
+    dash=$(parse_summary "$out" dashboard)
+    if [ -z "$txt" ] || [ -z "$overlay" ] || [ -z "$dash" ] || [ "$dash" = "-" ]; then
+      record "$R4_LOG" "FAIL (R4.1): faltan txt/overlay/dashboard"
+      ok=1
+    else
+      grep -q 'data-rtmap="valid"' "$dash" || {
+        record "$R4_LOG" "FAIL (R4.1): falta data-rtmap=valid"
+        ok=1
+      }
+      grep -q 'data-rtmap-points="120"' "$dash" || {
+        record "$R4_LOG" "FAIL (R4.1): data-rtmap-points esperado 120"
+        ok=1
+      }
+      grep -q 'data-rtmap-sectors="6"' "$dash" || {
+        record "$R4_LOG" "FAIL (R4.1): data-rtmap-sectors esperado 6"
+        ok=1
+      }
+      run_step "$R4_LOG" python3 "$OVERLAY" --verify-artifacts "$txt" "$overlay" \
+        --min-rows 100 --dashboard "$dash" || ok=1
+    fi
+  fi
+
+  # R4.2: --split --png -> PNG combinado + 12 SVG de split (3 rtmap-*); sin PNG por panel.
+  echo "\$ python3 $OVERLAY --from-file $RTMAP_FIXTURE --output-dir $ARTEFACTOS/split --track exotic --split --png --quiet" | tee -a "$R4_LOG"
+  if ! out=$(python3 "$OVERLAY" --from-file "$RTMAP_FIXTURE" \
+      --output-dir "$ARTEFACTOS/split" --track exotic --split --png --quiet 2>>"$R4_LOG"); then
+    record "$R4_LOG" "FAIL (R4.2): la captura RTMAP --split --png devolvio error"
+    ok=1
+  else
+    record "$R4_LOG" "$out"
+    txt=$(parse_summary "$out" txt)
+    overlay=$(parse_summary "$out" overlay)
+    dash=$(parse_summary "$out" dashboard)
+    png=$(parse_summary "$out" dashboard_png)
+    split=$(parse_summary "$out" split)
+    if [ -z "$split" ] || [ "$split" = "-" ] || [ -z "$png" ] || [ "$png" = "-" ]; then
+      record "$R4_LOG" "FAIL (R4.2): faltan dashboard_png/split"
+      ok=1
+    else
+      local svg_count png_count
+      svg_count=$(find "$split" -maxdepth 1 -name '*.svg' | wc -l | tr -d ' ')
+      png_count=$(find "$split" -maxdepth 1 -name '*.png' | wc -l | tr -d ' ')
+      if [ "$svg_count" -ne 12 ] || [ "$png_count" -ne 0 ]; then
+        record "$R4_LOG" "FAIL (R4.2): split svg=$svg_count png=$png_count; se esperaban 12 SVG (PNG por panel es opt-in con --png-split)"
+        ok=1
+      fi
+      for panel in rtmap-map rtmap-profile rtmap-sectors-table; do
+        [ -s "$split/${panel}.svg" ] || {
+          record "$R4_LOG" "FAIL (R4.2): falta panel $panel"
+          ok=1
+        }
+      done
+      run_step "$R4_LOG" python3 "$OVERLAY" --verify-artifacts "$txt" "$overlay" \
+        --min-rows 100 --dashboard "$dash" --split-dir "$split" --png || ok=1
+    fi
+  fi
+
+  if [ "$ok" -eq 0 ]; then
+    record "$R4_LOG" "VERIFY: PASS (rtmap)"
+    return 0
+  fi
+  record "$R4_LOG" "VERIFY: FAIL (rtmap)"
+  return 1
+}
+
 status=0
 if [ "$MODE" = "host" ] || [ "$MODE" = "all" ]; then
   host_suite || status=1
 fi
 if [ "$MODE" = "e2e" ] || [ "$MODE" = "all" ]; then
   e2e_suite || status=1
+fi
+if [ "$MODE" = "rtmap" ]; then
+  rtmap_suite || status=1
 fi
 
 if [ "$status" -eq 0 ]; then
