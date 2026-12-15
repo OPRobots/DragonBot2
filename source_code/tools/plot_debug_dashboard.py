@@ -126,9 +126,9 @@ COLORS = {
     "temperature": "#facc15",
     "zero": "#6b7280",
     "band": "#6b7280",
-    "rtmap_straight": "#60a5fa",
-    "rtmap_left": "#4ade80",
-    "rtmap_right": "#fb923c",
+    "rtmap_straight": "#f8fafc",
+    "rtmap_left": "#f87171",
+    "rtmap_right": "#60a5fa",
     "rtmap_forced": "#c084fc",
     "rtmap_point": "#38bdf8",
     "rtmap_path": "#cbd5e1",
@@ -735,6 +735,16 @@ def _sector_color(name: str) -> str:
     }.get(name, COLORS["rtmap_straight"])
 
 
+def _rtmap_sector_start_indices(point_count: int, sectors: list[dict]) -> list[int]:
+    total_samples = sum(int(sector.get("samples", 0) or 0) for sector in sectors)
+    cursor = max(0, point_count - total_samples)
+    starts: list[int] = []
+    for sector in sectors:
+        starts.append(cursor)
+        cursor += int(sector.get("samples", 0) or 0)
+    return starts
+
+
 def _rtmap_status(log: DebugLog) -> str:
     rt = log.rtmap
     if not rt.header_present:
@@ -864,7 +874,8 @@ def _draw_rtmap_map(ax, log: DebugLog, max_points: int, state: dict) -> None:
     type_counts: dict[str, int] = {}
     first_entry = None
     last_exit = None
-    for sector in sectors:
+    sector_starts = _rtmap_sector_start_indices(len(points), sectors)
+    for sector_index, sector in enumerate(sectors):
         flags = int(sector.get("flags", 0))
         stype = sector_type(flags)
         type_counts[stype] = type_counts.get(stype, 0) + 1
@@ -879,7 +890,7 @@ def _draw_rtmap_map(ax, log: DebugLog, max_points: int, state: dict) -> None:
         start_idx = None
         end_idx = None
         if points and interval > 0:
-            start_idx = round(float(sector.get("entry_mm", 0)) / interval)
+            start_idx = sector_starts[sector_index]
             samples = int(sector.get("samples", 0) or 0)
             end_idx = min(start_idx + samples, len(points) - 1)
         drew_path = False
@@ -969,29 +980,42 @@ def _draw_rtmap_profile(ax, log: DebugLog, max_points: int, state: dict) -> None
     rt = log.rtmap
     points = list(rt.points)
     sectors = list(rt.sectors)
-    interval = _rtmap_header_number(rt.header, "interval_mm")
     _style_axes(ax)
     ax.set_title(PANEL_TITLES["rtmap-profile"], fontsize=9, loc="left", color=DARK_TEXT)
     ax.set_xlabel("distancia (m)", fontsize=8, color=DARK_TEXT)
     ax.set_ylabel("omega (rad/s)", fontsize=8, color=DARK_TEXT)
-    for sector in sectors:
-        entry_m = _rtmap_header_number(sector, "entry_mm") / 1000.0
-        ax.axvline(entry_m, color=COLORS["rtmap_boundary"], linestyle="--", linewidth=0.7, alpha=0.7)
+    point_distances_mm: list[float] = []
+    if points:
+        point_distances_mm.append(0.0)
+        for index in range(1, len(points)):
+            prev_point = points[index - 1]
+            point = points[index]
+            step_mm = math.hypot(
+                float(point.get("x_mm", 0)) - float(prev_point.get("x_mm", 0)),
+                float(point.get("y_mm", 0)) - float(prev_point.get("y_mm", 0)),
+            )
+            point_distances_mm.append(point_distances_mm[-1] + step_mm)
+    sector_starts = _rtmap_sector_start_indices(len(points), sectors)
     if sectors:
-        last = sectors[-1]
-        end_m = (
-            _rtmap_header_number(last, "entry_mm")
-            + _rtmap_header_number(last, "length_mm")
-        ) / 1000.0
-        ax.axvline(end_m, color=COLORS["rtmap_boundary"], linestyle="--", linewidth=0.7, alpha=0.7)
+        if points and point_distances_mm:
+            for start in sector_starts:
+                source_index = min(max(start, 0), len(point_distances_mm) - 1)
+                boundary_m = point_distances_mm[source_index] / 1000.0
+                ax.axvline(boundary_m, color=COLORS["rtmap_boundary"], linestyle="--", linewidth=0.7, alpha=0.7)
+            ax.axvline(point_distances_mm[-1] / 1000.0, color=COLORS["rtmap_boundary"], linestyle="--", linewidth=0.7, alpha=0.7)
+        else:
+            for sector in sectors:
+                entry_m = _rtmap_header_number(sector, "entry_mm") / 1000.0
+                ax.axvline(entry_m, color=COLORS["rtmap_boundary"], linestyle="--", linewidth=0.7, alpha=0.7)
+            last = sectors[-1]
+            end_m = (
+                _rtmap_header_number(last, "entry_mm")
+                + _rtmap_header_number(last, "length_mm")
+            ) / 1000.0
+            ax.axvline(end_m, color=COLORS["rtmap_boundary"], linestyle="--", linewidth=0.7, alpha=0.7)
     ax.axhline(0, color=COLORS["zero"], linestyle=":", linewidth=0.9)
     if points:
-        x_values = [
-            float(p.get("idx", index)) * interval / 1000.0
-            if interval > 0
-            else float(p.get("idx", index))
-            for index, p in enumerate(points)
-        ]
+        x_values = [distance_mm / 1000.0 for distance_mm in point_distances_mm]
         omega = [float(p.get("omega_rads", 0)) for p in points]
         theta = [float(p.get("theta_deg", 0)) for p in points]
         omega_label = "omega"

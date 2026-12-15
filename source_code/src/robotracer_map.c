@@ -1,7 +1,7 @@
 #include "robotracer_map.h"
 
-#define RT_SECTOR_MIN_TURN_RAD 0.05f
-#define RT_SECTOR_MAX_STRAIGHT_RADIUS_MM 8000.0f
+#define RT_SECTOR_CURVE_MIN_KAPPA 0.001f /* rad/mm: R <= 1000 mm */
+#define RT_SECTOR_MIN_DS_MM 0.1f
 
 static rt_odometry_sample_t rt_samples[RT_MAP_MAX_SAMPLES];
 static uint32_t rt_sample_count;
@@ -129,15 +129,43 @@ bool rt_map_close_sector(float x_mm, float y_mm, float theta_rad, uint32_t dista
   if (length < 0.0f) {
     length = 0.0f;
   }
-  float dtheta = theta_rad - rt_sector_entry.theta_rad;
-  float abs_dtheta = fabsf(dtheta);
-  bool turn = !force_straight && abs_dtheta >= RT_SECTOR_MIN_TURN_RAD;
-  float radius = turn ? length / abs_dtheta : 0.0f;
-  if (turn && radius > RT_SECTOR_MAX_STRAIGHT_RADIUS_MM) {
-    turn = false;
-    radius = 0.0f;
-  }
   float chord = hypotf(x_mm - rt_sector_entry.x_mm, y_mm - rt_sector_entry.y_mm);
+
+  uint32_t first_sample = rt_sector_entry.sample_index;
+  if (first_sample > rt_sample_count) {
+    first_sample = rt_sample_count;
+  }
+  uint32_t valid_samples = 0;
+  uint32_t curve_samples = 0;
+  float curve_ds_mm = 0.0f;
+  float curve_abs_dtheta = 0.0f;
+  float curve_dtheta = 0.0f;
+  for (uint32_t i = first_sample; i < rt_sample_count; i++) {
+    const rt_odometry_sample_t *s = &rt_samples[i];
+    float dx = (float)s->dx_c001mm * 0.01f;
+    float dy = (float)s->dy_c001mm * 0.01f;
+    float ds = hypotf(dx, dy);
+    float dth = (float)s->dtheta_e4rad * 0.0001f;
+    if (ds < RT_SECTOR_MIN_DS_MM) {
+      continue;
+    }
+    valid_samples++;
+    if (fabsf(dth) / ds >= RT_SECTOR_CURVE_MIN_KAPPA) {
+      curve_samples++;
+      curve_ds_mm += ds;
+      curve_abs_dtheta += fabsf(dth);
+      curve_dtheta += dth;
+    }
+  }
+
+  bool turn = !force_straight && valid_samples > 0u && (curve_samples * 2u > valid_samples);
+  float radius = 0.0f;
+  float dtheta = 0.0f;
+  if (turn) {
+    radius = curve_abs_dtheta > 0.0f ? curve_ds_mm / curve_abs_dtheta : 0.0f;
+    dtheta = curve_dtheta;
+  }
+
   uint32_t duration_ms = now_ms - rt_sector_entry.ms;
   float mean_omega = duration_ms > 0u ? dtheta / (duration_ms * 0.001f) : 0.0f;
 
@@ -146,7 +174,6 @@ bool rt_map_close_sector(float x_mm, float y_mm, float theta_rad, uint32_t dista
     flags |= RT_SECTOR_FLAG_TURN;
     flags |= dtheta > 0.0f ? RT_SECTOR_FLAG_LEFT : RT_SECTOR_FLAG_RIGHT;
   }
-
   rt_sector_t sector;
   memset(&sector, 0, sizeof(sector));
   sector.entry_distance_mm = rt_sector_entry.distance_mm;
@@ -160,7 +187,7 @@ bool rt_map_close_sector(float x_mm, float y_mm, float theta_rad, uint32_t dista
   sector.heading_change_ddeg = clamp_i16(lroundf(dtheta * (1800.0f / PI)));
   sector.radius_mm = clamp_u16(radius);
   sector.chord_mm = clamp_u16(chord);
-  sector.samples = clamp_u16((float)(rt_sample_count - rt_sector_entry.sample_index));
+  sector.samples = clamp_u16((float)(rt_sample_count - first_sample));
   sector.flags = flags;
   sector.mean_omega_crads = clamp_i16(lroundf(mean_omega * 100.0f));
   rt_sectors[rt_sector_count++] = sector;
@@ -195,7 +222,7 @@ bool rt_map_save(void) {
   header.flags = RT_MAP_FLAG_COMPLETE;
   header.sample_count = rt_sample_count;
   header.total_length_mm = last_sector->entry_distance_mm + last_sector->length_mm;
-  header.total_heading_mrad = (int32_t)lroundf((float)total_heading_ddeg * (PI / 180.0f) * 1000.0f);
+  header.total_heading_mrad = (int32_t)lroundf((float)total_heading_ddeg * (PI / 1800.0f) * 1000.0f);
   header.wheel_scale_x100 = clamp_i16(lroundf(get_micrometers_per_tick() * 100.0f));
   header.wheel_separation_x100 = clamp_i16(lroundf(get_wheels_separation() * 100.0f));
   header.generation = 1u;
