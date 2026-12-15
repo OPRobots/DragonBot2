@@ -2,7 +2,7 @@
 #define __CONSTANTS_H
 
 /** Constantes matemáticas */
-#define PI 3.1415
+#define PI 3.14159265f
 #define MICROMETERS_PER_MILLIMETER 1000
 #define MILLIMETERS_PER_METER 1000
 #define MICROSECONDS_PER_SECOND 1000000

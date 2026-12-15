@@ -4,9 +4,8 @@
 #include <stdint.h>
 
 #include "odometry.h"
+#include "robotracer_map.h"
 #include "setup.h"
-
-#define RT_MAP_STEP_MM 5
 
 enum robotracer_phase {
   RT_IDLE,

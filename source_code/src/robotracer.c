@@ -6,6 +6,7 @@ static uint32_t last_mark_left_edges = 0;
 static uint32_t last_mark_right_edges = 0;
 
 static int32_t last_robotracer_map_mm = 0;
+static int32_t start_map_mm = 0;
 
 static bool robotracer_mark_left_rising(void) {
   uint32_t edges = get_mark_sensor_left_edges();
@@ -33,39 +34,59 @@ static enum robotracer_phase robotracer_get_phase(void) {
   return current_phase;
 }
 
-static void robotracer_close_sector(void){
-  // TODO: check sector type from last odometry stack avg
-  // TODO: add new sector to stack
-  // TODO: update current odometry stack index
+static uint32_t robotracer_distance_mm(void) {
+  int32_t distance = get_encoder_avg_millimeters() - start_map_mm;
+  return distance > 0 ? (uint32_t)distance : 0u;
+}
+
+static void robotracer_open_sector(void) {
+  rt_map_open_sector(odometry_get_x(), odometry_get_y(), odometry_get_theta_rad(), robotracer_distance_mm(), get_clock_ticks());
+}
+
+static void robotracer_close_sector(bool force_straight) {
+  rt_map_close_sector(odometry_get_x(), odometry_get_y(), odometry_get_theta_rad(), robotracer_distance_mm(), get_clock_ticks(), force_straight);
 }
 
 static void robotracer_start_map(void) {
   set_RGB_color(0, 0, 100);
   odometry_reset();
+  rt_map_begin();
+  start_map_mm = get_encoder_avg_millimeters();
+  last_robotracer_map_mm = get_encoder_avg_millimeters();
+  rt_map_add_sample(odometry_get_x(), odometry_get_y(), odometry_get_theta_rad(), odometry_get_angular_speed());
+  robotracer_open_sector();
   sram_format(); // TODO: check if this is safe to call here
-  // TODO: start first sector
 }
 
 static void robotracer_end_map(void) {
   set_RGB_color(0, 0, 100);
-  robotracer_close_sector();
+  rt_map_add_sample(odometry_get_x(), odometry_get_y(), odometry_get_theta_rad(), odometry_get_angular_speed());
+  robotracer_close_sector(true);
 }
 
 static void robotracer_map(void) {
-  if (get_encoder_avg_millimeters() - last_robotracer_map_mm >= RT_MAP_STEP_MM) {
-
-    // TODO: add odometry info to stack
-
-    last_robotracer_map_mm = get_encoder_avg_millimeters();
+  int32_t now_mm = get_encoder_avg_millimeters();
+  if (now_mm - last_robotracer_map_mm >= (int32_t)RT_MAP_SAMPLE_INTERVAL_MM) {
+    rt_map_add_sample(odometry_get_x(), odometry_get_y(), odometry_get_theta_rad(), odometry_get_angular_speed());
+    last_robotracer_map_mm = now_mm;
   }
   if (is_mark_sensor_left()) {
     set_RGB_color(100, 0, 0);
     if (robotracer_mark_left_rising()) {
-      robotracer_close_sector();
+      robotracer_close_sector(rt_map_get_sector_count() == 0);
+      robotracer_open_sector();
     }
   } else {
     set_RGB_color(0, 0, 0);
   }
+}
+
+static void robotracer_save_map(void) {
+  delay(50);
+  set_RGB_color(100, 100, 0);
+  bool saved = rt_map_save();
+  set_RGB_color(saved ? 0 : 100, saved ? 100 : 0, 0);
+  delay(500);
 }
 
 void robotracer_start(void) {
@@ -90,6 +111,7 @@ void robotracer_start(void) {
 
   mark_sensors_reset_status();
   last_mark_right_edges = get_mark_sensor_right_edges();
+  last_mark_left_edges = get_mark_sensor_left_edges();
   reset_encoders();
   odometry_reset();
 

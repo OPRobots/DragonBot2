@@ -7,6 +7,7 @@
 #include "leds.h"
 #include "menu_run.h"
 #include "rc5.h"
+#include "robotracer_map.h"
 #include "sensors.h"
 
 #define EEPROM_SECTOR 11

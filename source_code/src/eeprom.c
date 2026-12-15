@@ -38,6 +38,7 @@ void eeprom_load(void) {
   menu_run_load_values();
   rc5_load_eeprom();
   config_load_eeprom();
+  rt_map_load();
 }
 
 void eeprom_clear(void) {

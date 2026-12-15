@@ -10,10 +10,10 @@
 #include "encoders.h"
 #include "motors.h"
 #include "odometry.h"
+#include "robotracer_map.h"
 #include "sensors.h"
 #include "sram.h"
 #include "usart.h"
-
 
 #define DEBUG_NONE 0
 #define DEBUG_SRAM 1
@@ -27,6 +27,7 @@
 #define DEBUG_TYPE_FANS_DEMO 9
 #define DEBUG_TYPE_PRESSURE_ZERO 10
 #define DEBUG_TYPE_PRESSURE_SWEEP 11
+#define DEBUG_TYPE_ROBOTRACER_MAP 12
 
 bool is_debug_enabled(void);
 void debug_from_config(uint8_t type);

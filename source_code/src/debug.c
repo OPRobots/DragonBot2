@@ -292,6 +292,7 @@ void debug_from_config(uint8_t type) {
         sram_print_logs(SRAM_TYPE_BAROMETER);
         sram_print_logs(SRAM_TYPE_BAROMETER_DEBUG);
         sram_print_logs(SRAM_TYPE_LOG_MACROARRAY);
+        rt_map_print();
         debug_enabled = false;
         menu_config_reset_values();
         break;
@@ -324,6 +325,11 @@ void debug_from_config(uint8_t type) {
         break;
       case DEBUG_TYPE_PRESSURE_SWEEP:
         debug_pressure_sweep();
+        break;
+      case DEBUG_TYPE_ROBOTRACER_MAP:
+        rt_map_print();
+        debug_enabled = false;
+        menu_config_reset_values();
         break;
     }
   } else {
