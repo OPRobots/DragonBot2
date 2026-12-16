@@ -16,6 +16,7 @@ static int16_t line_sensors_thr[LINE_SENSOR_COUNT];
 
 static volatile int32_t line_position = 0;
 static uint32_t line_last_position = 0;
+static volatile uint32_t line_sensor_active_mask = 0;
 
 static volatile uint16_t mark_sensors_raw[MARK_SENSOR_COUNT];
 
@@ -126,6 +127,14 @@ uint16_t get_line_sensor_calibrated(uint8_t index) {
 
 int32_t get_line_sensor_position(void) {
   return line_position;
+}
+
+uint32_t get_line_sensor_active_mask(void) {
+  return line_sensor_active_mask;
+}
+
+bool is_line_crossing(void) {
+  return is_crossing_intersection;
 }
 
 uint8_t get_mark_sensor_count(void) {
@@ -477,12 +486,14 @@ void line_sensors_update_mux_readings(void) {
 }
 
 void line_sensors_update_position(void) {
+  line_sensor_active_mask = 0;
   uint8_t sensors_unfiltered_line_count = 0;
   uint8_t sensor_middle_unfiltered_first_index = 0;
   // Excluye 4 extremos por lado: la cinta de marca no debe contar como cruce.
   for (uint8_t sensor = 4; sensor < get_line_sensor_count() - 4; sensor++) {
     if (get_line_sensor_calibrated(sensor) >= line_sensors_thr[sensor]) {
       sensors_unfiltered_line_count++;
+      line_sensor_active_mask |= (1u << sensor);
 
       if (lsm6dsr_get_gyro_z_radps() > 0) {
         // Right Turn

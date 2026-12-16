@@ -79,6 +79,8 @@ typedef struct __attribute__((packed)) {
   float angular_voltage;
   int32_t line_offset;
   float battery_voltage;
+  uint32_t line_sensor_mask;
+  uint8_t line_crossing;
 } control_debug_log_t;
 
 /* Log de odometría ligero: posición, rumbo y estado básico. */

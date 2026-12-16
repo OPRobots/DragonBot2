@@ -164,6 +164,8 @@ static void log_control_debug_sample(void) {
       .angular_voltage = angular_voltage,
       .line_offset = get_line_sensor_position(),
       .battery_voltage = get_battery_voltage(),
+      .line_sensor_mask = get_line_sensor_active_mask(),
+      .line_crossing = (uint8_t)(is_line_crossing() ? 1 : 0),
   };
   sram_log(SRAM_TYPE_CONTROL_DEBUG, &log, sizeof(log));
 }

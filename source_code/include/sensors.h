@@ -38,6 +38,8 @@ uint8_t get_line_sensor_count(void);
 uint16_t get_line_sensor_raw(uint8_t index);
 uint16_t get_line_sensor_calibrated(uint8_t index);
 int32_t get_line_sensor_position(void);
+uint32_t get_line_sensor_active_mask(void);
+bool is_line_crossing(void);
 
 uint8_t get_mark_sensor_count(void);
 uint16_t get_mark_sensor_raw(uint8_t index);

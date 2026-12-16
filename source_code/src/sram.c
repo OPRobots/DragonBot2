@@ -907,13 +907,15 @@ static bool sram_print_control_debug_log(bool print_labels, const void *data, ui
   }
   const control_debug_log_t *log = (const control_debug_log_t *)data;
   if (print_labels) {
-    printf("t,target_linear_speed,ideal_linear_speed,measured_linear_speed,left_measured_linear_speed,right_measured_linear_speed,ideal_angular_speed,measured_angular_speed,pwm_left,pwm_right,angular_voltage,line_offset,battery_voltage\n");
+    printf("t,target_linear_speed,ideal_linear_speed,measured_linear_speed,left_measured_linear_speed,right_measured_linear_speed,ideal_angular_speed,measured_angular_speed,pwm_left,pwm_right,angular_voltage,line_offset,battery_voltage,line_mask,line_crossing\n");
   }
 
-  printf("%ld,%d,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%d,%.3f,%ld,%.2f\n", log->timestamp_ms,
-         (int)log->target_linear_speed, (int)log->ideal_linear_speed, log->measured_linear_speed, log->left_measured_linear_speed,
-         log->right_measured_linear_speed, log->ideal_angular_speed, log->measured_angular_speed, log->pwm_left, log->pwm_right,
-         log->angular_voltage, (long)log->line_offset, log->battery_voltage);
+  printf("%ld,%d,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%d,%.3f,%ld,%.2f,%lu,%d\n", log->timestamp_ms,
+         (int)log->target_linear_speed, (int)log->ideal_linear_speed, log->measured_linear_speed,
+         log->left_measured_linear_speed, log->right_measured_linear_speed, log->ideal_angular_speed,
+         log->measured_angular_speed, log->pwm_left, log->pwm_right, log->angular_voltage,
+         (long)log->line_offset, log->battery_voltage, (unsigned long)log->line_sensor_mask,
+         (int)log->line_crossing);
   return true;
 }
 
