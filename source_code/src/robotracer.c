@@ -1,5 +1,19 @@
 #include "robotracer.h"
 
+#include <math.h>
+#include <stdio.h>
+
+#include "config.h"
+#include "encoders.h"
+
+/* D21: el sensor de marcas esta 47 mm por delante del eje; al detectar la
+ * marca START el eje queda x=-47 mm en el marco fisico de la marca
+ * (y=0, theta=0 sobre la tangente de START). Solo se aplica en
+ * robotracer_start_map(); odometry_reset() generico queda intacto. */
+#define ROBOTRACER_START_X_MM (-47.0f)
+#define ROBOTRACER_START_Y_MM (0.0f)
+#define ROBOTRACER_START_THETA_RAD (0.0f)
+
 static volatile enum robotracer_phase current_phase = RT_IDLE;
 
 static uint32_t last_mark_left_edges = 0;
@@ -7,6 +21,12 @@ static uint32_t last_mark_right_edges = 0;
 
 static int32_t last_robotracer_map_mm = 0;
 static int32_t start_map_mm = 0;
+
+static bool lap_metadata_valid = false;
+static int32_t lap_start_distance_mm = 0;
+static int32_t lap_end_distance_mm = 0;
+static float lap_end_x_mm = 0.0f;
+static float lap_end_y_mm = 0.0f;
 
 static bool robotracer_mark_left_rising(void) {
   uint32_t edges = get_mark_sensor_left_edges();
@@ -30,7 +50,7 @@ static void robotracer_set_phase(enum robotracer_phase phase) {
   current_phase = phase;
 }
 
-static enum robotracer_phase robotracer_get_phase(void) {
+enum robotracer_phase robotracer_get_phase(void) {
   return current_phase;
 }
 
@@ -50,9 +70,15 @@ static void robotracer_close_sector(bool force_straight) {
 static void robotracer_start_map(void) {
   set_RGB_color(0, 0, 100);
   odometry_reset();
+  odometry_set_pose(ROBOTRACER_START_X_MM, ROBOTRACER_START_Y_MM, ROBOTRACER_START_THETA_RAD);
   rt_map_begin();
   start_map_mm = get_encoder_avg_millimeters();
   last_robotracer_map_mm = get_encoder_avg_millimeters();
+  lap_metadata_valid = false;
+  lap_start_distance_mm = start_map_mm;
+  lap_end_distance_mm = start_map_mm;
+  lap_end_x_mm = 0.0f;
+  lap_end_y_mm = 0.0f;
   rt_map_add_sample(odometry_get_x(), odometry_get_y(), odometry_get_theta_rad(), odometry_get_angular_speed());
   robotracer_open_sector();
   sram_format(); // TODO: check if this is safe to call here
@@ -62,6 +88,10 @@ static void robotracer_end_map(void) {
   set_RGB_color(0, 0, 100);
   rt_map_add_sample(odometry_get_x(), odometry_get_y(), odometry_get_theta_rad(), odometry_get_angular_speed());
   robotracer_close_sector(true);
+  lap_end_distance_mm = get_encoder_avg_millimeters();
+  lap_end_x_mm = odometry_get_x();
+  lap_end_y_mm = odometry_get_y();
+  lap_metadata_valid = true;
 }
 
 static void robotracer_map(void) {
@@ -166,6 +196,20 @@ void robotracer_loop(void) {
       // None
       break;
   }
+}
+
+void robotracer_print_lap_metadata(void) {
+  if (!lap_metadata_valid) {
+    return;
+  }
+  long wheel_scale_centi = lroundf(get_micrometers_per_tick() * 100.0f);
+  long wheel_separation_centi = lroundf(get_wheels_separation() * 100.0f);
+  printf("# map,begin,format=1,source=robotracer,valid=1,frame=start_mark,start_distance_mm=%ld,end_distance_mm=%ld,start_x_mm=%.2f,start_y_mm=%.2f,start_theta_deg=%.2f,end_x_mm=%.2f,end_y_mm=%.2f,wheel_scale_centi=%ld,wheel_separation_centi=%ld\n",
+         (long)lap_start_distance_mm, (long)lap_end_distance_mm,
+         (double)ROBOTRACER_START_X_MM, (double)ROBOTRACER_START_Y_MM,
+         (double)(ROBOTRACER_START_THETA_RAD * 180.0f / PI),
+         (double)lap_end_x_mm, (double)lap_end_y_mm,
+         wheel_scale_centi, wheel_separation_centi);
 }
 
 void robotracer_log_mark_sample(void) {

@@ -2,6 +2,7 @@
 #define __ODOMETRY_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 /*
  * Odometría de DragonBot2.
@@ -26,6 +27,11 @@ void odometry_init(void);
 
 /** @brief Pone a cero posición, rumbo y estado interno. */
 void odometry_reset(void);
+
+/** @brief Fija la pose del EKF (x_mm, y_mm, theta_rad) sin tocar bias,
+ *  covarianza ni filtros internos. Pensada para llamarse justo despues de
+ *  `odometry_reset()` (p. ej. D21: origen robot anclado al START fisico). */
+void odometry_set_pose(float x_mm, float y_mm, float theta_rad);
 
 /** @brief Actualiza la odometría. Debe llamarse a la frecuencia de control (1 kHz). */
 void odometry_update(void);
@@ -57,8 +63,19 @@ float odometry_get_encoder_v(void);
 /** @brief Estimación online del bias del giroscopio en rad/s (Fase 2). */
 float odometry_get_gyro_bias(void);
 
+/** @brief Tasa de giro Z (rad/s) con el bias del EKF restado (consumidores). */
+float odometry_get_gyro_rate_corrected(void);
+
+/** @brief Si el EKF consumió muestra nueva de giro en el último update (solo debug). */
+bool odometry_get_gyro_sample_used(void);
+
 /** @brief Indicador de derrape detectado (Fase 2). */
 bool odometry_get_slip(void);
+
+/** @brief F2-B1/B2: discrepancia rápida giro↔encoder activa (detector
+ *  histéresis; F2-B2 usa rampa suave sobre el residual filtrado y conserva
+ *  el estado expuesto para replay/diagnóstico). */
+bool odometry_get_slip_fast(void);
 
 /** @brief Último intervalo de actualización medido, en segundos. */
 float odometry_get_dt(void);

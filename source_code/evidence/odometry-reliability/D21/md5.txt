@@ -1,0 +1,2 @@
+cfcfb79359ef23fb70dafbfbad784e32  .pio/build/custom_STM32F405RGT6/firmware.elf
+31222d4ec8bbb8bb61c6e9f2203992b8  .pio/build/custom_STM32F405RGT6/firmware.bin

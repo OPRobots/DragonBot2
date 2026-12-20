@@ -1,5 +1,7 @@
 #include "sensors.h"
 
+#include "odometry.h"
+
 // ADC de derecha a izquierda
 static uint8_t adc1_channels[ADC1_CHANNEL_COUNT] = {ADC_CHANNEL10, ADC_CHANNEL11, ADC_CHANNEL12};
 static volatile uint16_t adc1_raw[ADC1_CHANNEL_COUNT];
@@ -486,6 +488,9 @@ void line_sensors_update_mux_readings(void) {
 }
 
 void line_sensors_update_position(void) {
+  /* F2-A: la decisión de índice tras cruce usa la tasa corregida por bias del
+   * EKF (el signo del giro crudo con +0.095 rad/s en B1 sesgaba a la derecha). */
+  const float gyro_rate = odometry_get_gyro_rate_corrected();
   line_sensor_active_mask = 0;
   uint8_t sensors_unfiltered_line_count = 0;
   uint8_t sensor_middle_unfiltered_first_index = 0;
@@ -495,14 +500,14 @@ void line_sensors_update_position(void) {
       sensors_unfiltered_line_count++;
       line_sensor_active_mask |= (1u << sensor);
 
-      if (lsm6dsr_get_gyro_z_radps() > 0) {
+      if (gyro_rate > 0.0f) {
         // Right Turn
         if (sensor >= (get_line_sensor_count() / 2)) {
           if (abs(sensor - ((get_line_sensor_count() / 2))) < abs(sensor_middle_unfiltered_first_index - ((get_line_sensor_count() / 2)))) {
             sensor_middle_unfiltered_first_index = sensor;
           }
         }
-      } else if (lsm6dsr_get_gyro_z_radps() < 0) {
+      } else if (gyro_rate < 0.0f) {
         // Left Turn
         if (sensor <= (get_line_sensor_count() / 2) - 1) {
           if (abs(sensor - ((get_line_sensor_count() / 2) - 1)) < abs(sensor_middle_unfiltered_first_index - ((get_line_sensor_count() / 2) - 1))) {

@@ -19,5 +19,7 @@ enum robotracer_phase {
 void robotracer_start(void);
 void robotracer_loop(void);
 void robotracer_log_mark_sample(void);
+void robotracer_print_lap_metadata(void);
+enum robotracer_phase robotracer_get_phase(void);
 
 #endif

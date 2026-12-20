@@ -1,0 +1,3 @@
+#ifndef HOST_CROSSING_USART_H
+#define HOST_CROSSING_USART_H
+#endif

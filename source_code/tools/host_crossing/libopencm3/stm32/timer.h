@@ -1,0 +1,3 @@
+#ifndef HOST_CROSSING_TIMER_H
+#define HOST_CROSSING_TIMER_H
+#endif

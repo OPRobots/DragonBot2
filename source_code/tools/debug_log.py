@@ -4,8 +4,8 @@
 Lee el stream serie o un fichero (raw o filtrado) y modela **todos** los bloques
 del volcado de ``main``: ``control``, ``control_debug``, ``odometry``,
 ``odometry_debug``, ``barometer``, ``barometer_debug``, ``macroarray``,
-``yaw_step`` y ``other``, además de los
-eventos ``robotracer`` y los metadatos ``# capture``/``# dump``/``# map``.
+``yaw_step``, ``ekf_input`` y ``other``, además de los eventos ``robotracer`` y
+los metadatos ``# capture``/``# dump``/``# map``.
 
 No modifica ``tools/parse_odometry_log.py`` ni el overlay: es el parser del
 dashboard. La clasificación es por **nombre de campo**, no por posición, para
@@ -459,6 +459,8 @@ def classify_header(cols: Iterable[str]) -> Optional[str]:
     fields = {token for token in tokens if token}
     if {"rep", "pwm", "gyro_rate"} <= fields:
         return "yaw_step"
+    if {"dl_ticks", "dr_ticks"} <= fields:
+        return "ekf_input"
     if {"adc_p", "ambient_pa"} <= fields:
         return "barometer_debug"
     if {"pressure_pa", "suction_grams"} <= fields:
@@ -1155,6 +1157,42 @@ def _selftest() -> int:
         str(prefixed.meta["capture"]),
     )
 
+    # 7b) Instrumentación F2-A en `# dump,begin` (readback LSM6DSR y bias pre-START).
+    diag = parse_stream(
+        [
+            "# dump,begin,format=1,source=debug_sram,log_debug=1,records=0,"
+            "dropped=0,flush_ok=1,wheel_scale_x100=6949,wheel_sep_x100=12564,"
+            "mpu_whoami=0x6B,mpu_ctrl1_xl=0x44,mpu_ctrl2_g=0x4C,mpu_ctrl3_c=0x44,"
+            "mpu_ctrl4_c=0x00,mpu_ctrl6_c=0x00,mpu_ctrl7_g=0x00,"
+            "gyro_full_scale_dps=12,gyro_offset_z=4.9750,gyro_sensitivity_dps=70,"
+            "gyro_bias_pre_start=0.09470,gyro_zupt_cycles_pre_start=1234,"
+            "gyro_zupt_ms_pre_start=1357.000",
+            "# dump,end,format=1,source=debug_sram",
+        ]
+    )
+    dump_diag = diag.meta["dump_begin"]
+    check(
+        "meta.gyro_diag",
+        dump_diag.get("mpu_whoami") == "0x6B"
+        and dump_diag.get("mpu_ctrl2_g") == "0x4C"
+        and dump_diag.get("gyro_full_scale_dps") == "12"
+        and dump_diag.get("gyro_offset_z") == "4.9750"
+        and dump_diag.get("gyro_bias_pre_start") == "0.09470"
+        and dump_diag.get("gyro_zupt_cycles_pre_start") == "1234",
+        str(dump_diag),
+    )
+    old_dump = parse_stream(
+        [
+            "# dump,begin,format=1,source=debug_sram,log_debug=1",
+            "# dump,end,format=1,source=debug_sram",
+        ]
+    )
+    check(
+        "meta.gyro_diag.old_capture",
+        old_dump.meta["dump_begin"].get("mpu_whoami") is None
+        and old_dump.meta["dump_begin"].get("log_debug") == "1",
+    )
+
     # 8) `other` se inventaría sin panel y sin excepción.
     other = parse_stream(
         [
@@ -1324,6 +1362,28 @@ def _selftest() -> int:
     )
 
     # 14) RTMAP: fixture valido, valid=0, vacio y ausencia.
+    ekf_stream = parse_stream(
+        [
+            "t,dl_ticks,dr_ticks,gyro_rate,dt,flags",
+            "0,-2,3,0.125,0.001,1",
+            "1,0,0,-0.5,0.000998,0",
+        ]
+    )
+    check(
+        "ekf_input.kind",
+        len(ekf_stream.blocks) == 1
+        and ekf_stream.blocks[0].kind == "ekf_input"
+        and ekf_stream.blocks[0].samples() == 2
+        and ekf_stream.blocks[0].data["dl_ticks"] == [-2.0, 0.0]
+        and ekf_stream.blocks[0].data["flags"] == [1.0, 0.0],
+        str(ekf_stream.blocks),
+    )
+    check(
+        "ekf_input.no_panels",
+        ekf_stream.panels() == [] and ekf_stream.blocks[0].family is None,
+        str(ekf_stream.panels()),
+    )
+
     if not RTMAP_FIXTURE.exists():
         check("rtmap.fixture_exists", False, str(RTMAP_FIXTURE))
     else:

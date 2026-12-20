@@ -39,6 +39,10 @@ la trayectoria del eje (discontinua) ademas de la linea reconstruida (D14).
 `flags & 0x0001` (`DERIVED`, F2.1/D34), con una linea discontinua a su
 proyeccion sobre la linea central del SVG. El overlay amplia su `viewBox` si la
 trayectoria o los marcadores salen del dibujo de la pista.
+`--start-anchor-offset-mm` fija (o `--no-start-anchor-offset` desactiva) el
+offset de anclaje robot->SVG a lo largo de la tangente de START: se aplica por
+igual a pose y linea mediante `frame_similarity` y no modifica la captura, la
+odometria ni el RTMAP crudos.
 
 Salida distinta de 0 si la captura no se puede leer, si el SVG no tiene las
 marcas esperadas o si falla el self-test.
@@ -73,14 +77,17 @@ DEFAULT_SVG = track_config.DEFAULT_SVG
 from reconstruct_track_line import (  # noqa: E402
     ARRAY_CENTER_MM,
     FIRST_CURVE_MM,
+    START_ANCHOR_OFFSET_MM,
     ArrayGeometry,
     InstrumentError,
     Projector,
     analyze,
     frame_similarity,
     load_capture,
+    metadata_start_frame,
     prepare_capture,
     reconstruct_line,
+    resolve_start_anchor_offset,
     robot_points,
     to_svg_down,
     window,
@@ -205,15 +212,23 @@ def build_run(
     label: Optional[str] = None,
     index: int = 0,
     derived: bool = False,
+    start_anchor_offset_mm: Optional[float] = None,
+    start_anchor_disabled: bool = False,
 ) -> Run:
     data, meta = load_capture(capture)
     prepared = prepare_capture(data, meta)
     rows = window(prepared)
+    anchor_offset, anchor_source = resolve_start_anchor_offset(
+        meta,
+        explicit_mm=start_anchor_offset_mm,
+        disabled=start_anchor_disabled,
+    )
+    start_frame = metadata_start_frame(meta)
     line_robot, _clipped, _used = reconstruct_line(rows, geometry)
     if len(line_robot) < 2:
         raise InstrumentError(f"{capture}: la linea reconstruida tiene <2 muestras")
     pose_robot = robot_points(rows)
-    similarity = frame_similarity(track)
+    similarity = frame_similarity(track, anchor_offset)
     metrics = analyze(
         rows,
         track,
@@ -221,6 +236,9 @@ def build_run(
         geometry,
         FIRST_CURVE_MM,
         line_frame=line_frame,
+        start_anchor_offset_mm=anchor_offset,
+        start_anchor_source=anchor_source,
+        start_frame=start_frame,
     )
     name = label or capture.stem
     boundaries = (
@@ -287,6 +305,7 @@ def _metrics_legend(run: Run, line_frame: bool) -> str:
         f"d_theta {metrics['d_theta_deg']:+.1f} deg",
         f"error_end {metrics['error_end_mm']:.1f} mm ({frame})",
         f"scale {metrics['scale']:.4f}" if metrics["scale"] else "scale -",
+        f"offset {metrics.get('start_anchor_offset_mm', 0.0):.1f} mm ({metrics.get('start_frame', 'legacy')})",
         f"d33 {d33}",
     ]
     return "  ".join(pieces)
@@ -622,6 +641,9 @@ def _panel_fragment(
         f'data-y="{_fmt(panel.y)}" '
         f'data-viewbox="{_fmt(x0)} {_fmt(y0)} {_fmt(x1)} {_fmt(y1)}" '
         f'data-width="{_fmt(width)}" data-height="{_fmt(height)}" '
+        f'data-start-frame="{html.escape(str(metrics.get("start_frame", "legacy")))}" '
+        f'data-start-anchor-offset-mm="{float(metrics.get("start_anchor_offset_mm", 0.0)):.1f}" '
+        f'data-start-anchor-offset-source="{html.escape(str(metrics.get("start_anchor_offset_source", "default")))}" '
         f'data-d33="{"pass" if quality_ok else "fail"}">'
     ]
 
@@ -1430,9 +1452,106 @@ def _selftest(tmp: Path) -> int:
         + "\n",
         encoding="utf-8",
     )
-    run = build_run(csv_path, track, ArrayGeometry(), True, "sintetica")
+    run = build_run(
+        csv_path, track, ArrayGeometry(), True, "sintetica",
+        start_anchor_offset_mm=0.0,
+    )
     check("pipeline.line_points", len(run.line) > 100, str(len(run.line)))
     check("pipeline.metrics", run.metrics["scale"] is not None)
+    run_offset = build_run(
+        csv_path, track, ArrayGeometry(), True, "sintetica",
+        start_anchor_offset_mm=START_ANCHOR_OFFSET_MM,
+    )
+    tangent = track.start_tangent
+    shift = (
+        abs(run_offset.line[0][0] - run.line[0][0] + START_ANCHOR_OFFSET_MM * tangent[0])
+        + abs(run_offset.line[0][1] - run.line[0][1] + START_ANCHOR_OFFSET_MM * tangent[1])
+    )
+    check("pipeline.start_anchor_offset", shift < 1e-6, f"shift={shift:.6f}")
+    check(
+        "pipeline.start_anchor_metrics",
+        abs(run_offset.metrics["start_anchor_offset_mm"] - START_ANCHOR_OFFSET_MM) < 1e-9
+        and abs(run_offset.metrics["scale"] - run.metrics["scale"]) < 1e-9
+        and abs(run_offset.metrics["d_theta_deg"] - run.metrics["d_theta_deg"]) < 1e-9,
+        str(run_offset.metrics.get("start_anchor_offset_mm")),
+    )
+    # D21: captura vieja (sin frame) -> auto 47; captura nueva
+    # (frame=start_mark/start_x=-47) -> auto 0 sin doble correccion; override
+    # explicito y --no-start-anchor-offset mandan; linea y pose comparten frame.
+    run_auto_old = build_run(
+        csv_path, track, ArrayGeometry(), True, "sintetica-auto"
+    )
+    check(
+        "d21.auto_old_offset_47",
+        abs(run_auto_old.metrics["start_anchor_offset_mm"] - START_ANCHOR_OFFSET_MM) < 1e-9
+        and run_auto_old.metrics["start_anchor_offset_source"] == "legacy_default"
+        and run_auto_old.metrics["start_frame"] == "legacy"
+        and abs(run_auto_old.line[0][0] - run_offset.line[0][0]) < 1e-6,
+        f"{run_auto_old.metrics.get('start_anchor_offset_mm')} "
+        f"{run_auto_old.metrics.get('start_anchor_offset_source')}",
+    )
+    new_csv = tmp / "synthetic-d21.csv"
+    new_text = csv_path.read_text(encoding="utf-8").replace(
+        "start_distance_mm=0,end_distance_mm=1600,",
+        "frame=start_mark,start_distance_mm=0,end_distance_mm=1600,"
+        "start_x_mm=-47.00,start_y_mm=0.00,start_theta_deg=0.00,",
+        1,
+    )
+    new_csv.write_text(new_text, encoding="utf-8")
+    run_new_auto = build_run(
+        new_csv, track, ArrayGeometry(), True, "sintetica-d21"
+    )
+    check(
+        "d21.auto_new_offset_0",
+        run_new_auto.metrics["start_anchor_offset_mm"] == 0.0
+        and run_new_auto.metrics["start_anchor_offset_source"]
+        == "metadata:frame=start_mark"
+        and run_new_auto.metrics["start_frame"] == "start_mark"
+        and abs(run_new_auto.line[0][0] - run.line[0][0]) < 1e-6
+        and abs(run_new_auto.line[0][1] - run.line[0][1]) < 1e-6
+        and abs(run_new_auto.pose[0][0] - run.pose[0][0]) < 1e-6
+        and abs(run_new_auto.pose[0][1] - run.pose[0][1]) < 1e-6,
+        f"{run_new_auto.metrics.get('start_anchor_offset_mm')} "
+        f"{run_new_auto.metrics.get('start_anchor_offset_source')}",
+    )
+    run_new_override = build_run(
+        new_csv,
+        track,
+        ArrayGeometry(),
+        True,
+        "sintetica-d21-override",
+        start_anchor_offset_mm=START_ANCHOR_OFFSET_MM,
+    )
+    check(
+        "d21.explicit_override",
+        run_new_override.metrics["start_anchor_offset_mm"] == START_ANCHOR_OFFSET_MM
+        and run_new_override.metrics["start_anchor_offset_source"]
+        == "flag:start_anchor_offset_mm"
+        and abs(run_new_override.line[0][0] - run_new_auto.line[0][0]) > 1.0
+        and abs(run_new_override.pose[0][0] - run_new_auto.pose[0][0]) > 1.0,
+        f"{run_new_override.metrics.get('start_anchor_offset_mm')}",
+    )
+    run_new_disabled = build_run(
+        csv_path,
+        track,
+        ArrayGeometry(),
+        True,
+        "sintetica-disabled",
+        start_anchor_disabled=True,
+    )
+    check(
+        "d21.disabled_offset_0",
+        run_new_disabled.metrics["start_anchor_offset_mm"] == 0.0
+        and run_new_disabled.metrics["start_anchor_offset_source"]
+        == "flag:no_start_anchor_offset",
+        f"{run_new_disabled.metrics.get('start_anchor_offset_source')}",
+    )
+    check(
+        "d21.overlay_legend_frame_offset",
+        "offset 0.0 mm (start_mark)" in _metrics_legend(run_new_auto, True)
+        and "offset 47.0 mm (legacy)" in _metrics_legend(run_auto_old, True),
+        _metrics_legend(run_new_auto, True),
+    )
 
     render_plot(track, [run], False, True, "sintetica", tmp / "pipeline-plot.svg")
     check("pipeline.plot", (tmp / "pipeline-plot.svg").stat().st_size > 1000)
@@ -1469,6 +1588,24 @@ def _parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         action="store_true",
         help="marca las fronteras DERIVED (flags 0x0001) del mapa del CSV",
     )
+    anchor_group = parser.add_mutually_exclusive_group()
+    anchor_group.add_argument(
+        "--start-anchor-offset-mm",
+        type=float,
+        default=None,
+        help=(
+            "offset de anclaje robot->SVG (mm) hacia atras desde START a lo "
+            "largo de su tangente; afecta a pose y linea por igual sin cambiar "
+            f"odometria/RTMAP crudos (defecto auto: 0 si # map,begin "
+            f"frame=start_mark/start_x=-47; {START_ANCHOR_OFFSET_MM:.1f} en "
+            "capturas antiguas)"
+        ),
+    )
+    anchor_group.add_argument(
+        "--no-start-anchor-offset",
+        action="store_true",
+        help="desactiva el offset de anclaje START (equivalente a offset 0)",
+    )
     parser.add_argument("--self-test", action="store_true", help="self-test con fixtures")
     return parser.parse_args(argv)
 
@@ -1492,6 +1629,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
         return 2
 
+    anchor_offset = args.start_anchor_offset_mm
+    anchor_disabled = args.no_start_anchor_offset
+
     try:
         track = load_track(args.svg)
         geometry = ArrayGeometry()
@@ -1504,6 +1644,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 args.label[index] if args.label else None,
                 index,
                 args.derived,
+                anchor_offset,
+                start_anchor_disabled=anchor_disabled,
             )
             for index, capture in enumerate(args.captures)
         ]

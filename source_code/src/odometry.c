@@ -79,9 +79,49 @@ enum ekf_state {
 
 /* ---- Umbrales ---- */
 #define ODOMETRY_ZUPT_MIN_CYCLES 200U
+/* F2-A: con ruedas quietas, un giro manual del robot (p. ej. 0,5 rad/s para
+ * colocarlo) no debe contar como reposo ZUPT ni aprenderse como bias. El
+ * residual real tras el offset de EEPROM es << 0,1 rad/s. */
+#define ODOMETRY_ZUPT_GYRO_MAX_RADPS 0.10f
 #define ODOMETRY_SLIP_WINDOW_CYCLES 100U
 #define ODOMETRY_SLIP_THETA_THRESHOLD 0.2f
 #define ODOMETRY_DT_MAX_S 0.005f
+
+/*
+ * F2-B1 (D14): detector rápido de discrepancia giro↔encoder con histéresis.
+ * Remediación pre-registrada (2026-12-18, antes de re-O3): el residual crudo
+ * `r = (gyro_z - b_g) - encoder_omega` tiene piso de cuantización del encoder
+ * (1 tick diferencial/1 ms ≈ 0,553 rad/s; p50 ~0,8; p90 ~2–3 rad/s) y la
+ * liberación anterior (1,5 rad/s / 20 ciclos) quedaba por debajo del piso y
+ * latchaba el fallback. Se filtra `r` con EMA τ=10 ms (`alpha = dt/τ`, atenúa
+ * el piso ~0,23× → p90 filtrado ~0,6 rad/s) y se usan umbrales fijos comunes
+ * B1–B3 por encima del piso filtrado:
+ * - entrada 2,0 rad/s (≈3× p90 filtrado);
+ * - salida 1,0 rad/s (≈1,7× p90 filtrado) para liberar en dinámica normal;
+ * - confirmación 3 ciclos; liberación 20 ciclos (cubre huecos intra-burst).
+ * Mientras está activo, el canal de giro usa fallback temporal al encoder
+ * (`z_gyro = encoder_omega + b_g`) con la misma H/R/gating; no cambia
+ * `EKF_R_GYRO` global, Q/R, bias/ZUPT, geometría ni calibración. Coexiste con
+ * el detector lento `slip` (ventana 100 ciclos) sin reemplazarlo.
+ */
+#define ODOMETRY_SLIP_FAST_FILTER_TAU_S 0.010f
+#define ODOMETRY_SLIP_FAST_ENTER_RAD_S 2.0f
+#define ODOMETRY_SLIP_FAST_EXIT_RAD_S 1.0f
+#define ODOMETRY_SLIP_FAST_CONFIRM_CYCLES 3U
+#define ODOMETRY_SLIP_FAST_RELEASE_CYCLES 20U
+/*
+ * F2-B2 (D20, pre-registrado): fusion suave giro<->encoder sobre el residual
+ * filtrado de F2-B1 (`slip_fast_residual`, EMA τ=10 ms). El detector
+ * `slip_fast` se conserva (histéresis/estado expuesto), pero el fallback duro
+ * `if (slip_fast) z = encoder_omega + b_g` se sustituye por la rampa:
+ *   w = clamp((|r_f| - LO) / (HI - LO), 0, 1)
+ *   z_gyro = gyro_raw - w * r_f
+ * con LO=0.30 rad/s y HI=1.30 rad/s fijos y comunes para todas las capturas;
+ * w=1 equivale al encoder filtrado (+b_g). No cambia EKF_R_GYRO global, Q/R,
+ * bias/ZUPT, geometría, mapa, control ni calibración.
+ */
+#define ODOMETRY_F2B2_BLEND_LO_RAD_S 0.30f
+#define ODOMETRY_F2B2_BLEND_HI_RAD_S 1.30f
 
 static float X[EKF_N];
 static float P[EKF_N][EKF_N];
@@ -90,6 +130,16 @@ static volatile float last_dt;
 static volatile float encoder_omega; /* medida de guiñada de los encoders */
 static volatile float encoder_v;     /* medida de velocidad lineal de los encoders */
 static volatile bool slip;
+static volatile bool slip_fast;      /* F2-B1: discrepancia rápida giro↔encoder */
+static float slip_fast_residual;     /* F2-B1: EMA τ=10 ms de (giro-bias)-encoder */
+static uint16_t slip_fast_enter_cycles;
+static uint16_t slip_fast_release_cycles;
+
+#if LOG_DEBUG_ENABLED
+/* F2-A/D9: guarda si el EKF consumió muestra nueva de giro en este ciclo;
+ * lo lee el log de entradas a 1 kHz desde el slot de control. */
+static volatile bool gyro_sample_used;
+#endif
 
 static uint16_t stationary_cycles;
 static float slip_gyro_accum;
@@ -377,6 +427,13 @@ void odometry_init(void) {
   last_dt = 0.0f;
   encoder_omega = 0.0f;
   slip = false;
+  slip_fast = false;
+  slip_fast_residual = 0.0f;
+  slip_fast_enter_cycles = 0;
+  slip_fast_release_cycles = 0;
+#if LOG_DEBUG_ENABLED
+  gyro_sample_used = false;
+#endif
   stationary_cycles = 0;
   slip_gyro_accum = 0.0f;
   slip_encoder_accum = 0.0f;
@@ -397,11 +454,82 @@ void odometry_reset(void) {
   P[S_BG][S_BG] = bias_var;
   encoder_omega = 0.0f;
   slip = false;
+  slip_fast = false;
+  slip_fast_residual = 0.0f;
+  slip_fast_enter_cycles = 0;
+  slip_fast_release_cycles = 0;
+#if LOG_DEBUG_ENABLED
+  gyro_sample_used = false;
+#endif
   stationary_cycles = 0;
   slip_gyro_accum = 0.0f;
   slip_encoder_accum = 0.0f;
   slip_window_cycles = 0;
   dt_initialized = false;
+}
+
+void odometry_set_pose(float x_mm, float y_mm, float theta_rad) {
+  /* D21: solo fija la pose (x, y, theta); no altera velocidad/bias,
+   * covarianza, dt ni filtros internos. Se usa tras odometry_reset(). */
+  X[S_X] = x_mm;
+  X[S_Y] = y_mm;
+  X[S_TH] = theta_rad;
+}
+
+/*
+ * F2-B1: indicador rápido con histéresis. `w_enc` es la guiñada instantánea
+ * de los encoders y el giro usa la tasa corregida con el bias del EKF. El
+ * residual con signo se filtra con EMA τ=10 ms para salir del piso de
+ * cuantización del encoder; entra tras ODOMETRY_SLIP_FAST_CONFIRM_CYCLES por
+ * encima de ENTER y sale tras ODOMETRY_SLIP_FAST_RELEASE_CYCLES por debajo
+ * de EXIT.
+ */
+static void odometry_update_slip_fast(float w_enc, float dt) {
+  float residual = (lsm6dsr_get_gyro_z_radps() - X[S_BG]) - w_enc;
+  float alpha = dt / ODOMETRY_SLIP_FAST_FILTER_TAU_S;
+  if (alpha < 0.0f) {
+    alpha = 0.0f;
+  } else if (alpha > 1.0f) {
+    alpha = 1.0f;
+  }
+  slip_fast_residual += alpha * (residual - slip_fast_residual);
+  float s = fabsf(slip_fast_residual);
+
+  if (slip_fast) {
+    if (s < ODOMETRY_SLIP_FAST_EXIT_RAD_S) {
+      if (++slip_fast_release_cycles >= ODOMETRY_SLIP_FAST_RELEASE_CYCLES) {
+        slip_fast = false;
+        slip_fast_release_cycles = 0;
+      }
+    } else {
+      slip_fast_release_cycles = 0;
+    }
+    slip_fast_enter_cycles = 0;
+  } else {
+    if (s > ODOMETRY_SLIP_FAST_ENTER_RAD_S) {
+      if (++slip_fast_enter_cycles >= ODOMETRY_SLIP_FAST_CONFIRM_CYCLES) {
+        slip_fast = true;
+        slip_fast_enter_cycles = 0;
+      }
+    } else {
+      slip_fast_enter_cycles = 0;
+    }
+    slip_fast_release_cycles = 0;
+  }
+}
+
+/* F2-B2: peso de fusión suave sobre el residual filtrado de F2-B1. */
+static float odometry_f2b2_blend_weight(float residual) {
+  float s = fabsf(residual);
+  if (s <= ODOMETRY_F2B2_BLEND_LO_RAD_S) {
+    return 0.0f;
+  }
+  float w = (s - ODOMETRY_F2B2_BLEND_LO_RAD_S) /
+            (ODOMETRY_F2B2_BLEND_HI_RAD_S - ODOMETRY_F2B2_BLEND_LO_RAD_S);
+  if (w > 1.0f) {
+    w = 1.0f;
+  }
+  return w;
 }
 
 void odometry_update(void) {
@@ -417,7 +545,13 @@ void odometry_update(void) {
   encoder_omega = w_enc;
   encoder_v = v_enc;
 
+  /* F2-B1: detector rápido antes de las actualizaciones del EKF. */
+  odometry_update_slip_fast(w_enc, dt);
+
   bool stationary = (get_encoder_left_diff_ticks() == 0) && (get_encoder_right_diff_ticks() == 0);
+  if (fabsf(lsm6dsr_get_gyro_z_radps()) > ODOMETRY_ZUPT_GYRO_MAX_RADPS) {
+    stationary = false;
+  }
   if (stationary) {
     if (stationary_cycles < ODOMETRY_ZUPT_MIN_CYCLES + 1U) {
       stationary_cycles++;
@@ -442,13 +576,23 @@ void odometry_update(void) {
   ekf_update(H_enc, z_enc, r_enc, lim_enc, 2, false);
 
   /* Medida del giroscopio (solo con muestra nueva): z = omega + b_g. */
-  if (lsm6dsr_gyro_sample_ready()) {
+  bool gyro_ready = lsm6dsr_gyro_sample_ready();
+#if LOG_DEBUG_ENABLED
+  gyro_sample_used = gyro_ready;
+#endif
+  if (gyro_ready) {
     const float H_gyro[3][EKF_N] = {
         {0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f},
         {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
         {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
     };
-    float z_gyro[1] = {lsm6dsr_get_gyro_z_radps()};
+    /* F2-B2 (D20): fusion suave giro<->encoder sobre el residual filtrado de
+     * F2-B1; w=1 recupera el encoder filtrado (+b_g). Misma H/R global y
+     * bias conservado (update_bias=false); el detector `slip_fast` sigue
+     * ejecutándose y expuesto. */
+    float blend_w = odometry_f2b2_blend_weight(slip_fast_residual);
+    float z_gyro[1] = {lsm6dsr_get_gyro_z_radps() -
+                       blend_w * slip_fast_residual};
     float r_gyro[1] = {EKF_R_GYRO};
     float lim_gyro[1] = {EKF_GYRO_INNOV_MAX};
     ekf_update(H_gyro, z_gyro, r_gyro, lim_gyro, 1, false);
@@ -470,8 +614,10 @@ void odometry_update(void) {
   /* Clamps anti-divergencia. */
   ekf_clamp();
 
-  /* Detección de derrape: ángulo integrado (gyro vs encoders) en una ventana. */
-  slip_gyro_accum += lsm6dsr_get_gyro_z_radps() * dt;
+  /* Detección de derrape: ángulo integrado (gyro vs encoders) en una ventana.
+   * F2-A: usar la tasa corregida con el bias del EKF; el crudo incluía un
+   * sesgo de +0.095 rad/s en B1 (~4.7 % del umbral por ventana). */
+  slip_gyro_accum += odometry_get_gyro_rate_corrected() * dt;
   slip_encoder_accum += w_enc * dt;
   if (++slip_window_cycles >= ODOMETRY_SLIP_WINDOW_CYCLES) {
     slip = fabsf(slip_gyro_accum - slip_encoder_accum) > ODOMETRY_SLIP_THETA_THRESHOLD;
@@ -517,8 +663,22 @@ float odometry_get_gyro_bias(void) {
   return X[S_BG];
 }
 
+float odometry_get_gyro_rate_corrected(void) {
+  return lsm6dsr_get_gyro_z_radps() - X[S_BG];
+}
+
+#if LOG_DEBUG_ENABLED
+bool odometry_get_gyro_sample_used(void) {
+  return gyro_sample_used;
+}
+#endif
+
 bool odometry_get_slip(void) {
   return slip;
+}
+
+bool odometry_get_slip_fast(void) {
+  return slip_fast;
 }
 
 float odometry_get_dt(void) {

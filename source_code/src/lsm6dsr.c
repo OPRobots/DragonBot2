@@ -142,12 +142,18 @@ void lsm6dsr_init(void) {
   current_full_scale_dps = get_kinematics().mpu.full_scale_dps;
 
   /*
-   * Base de medida CRUDA para el EKF (F3.0, D8): sin LPF1 hardware ni filtro
-   * software. A ODR 833 Hz el contenido (<416 Hz) queda por debajo de Nyquist
-   * de la lectura a 1 kHz, así que no hay aliasing al decimar. El filtrado lo
-   * hará el estimador (α-β / EKF).
+   * F2-B (2026-12-18, D13): LPF1 hardware LIGHT (~140 Hz con ODR 833 Hz,
+   * FTYPE=010; DS11976 Table 65, settling ~6,9 ms) como primera capa base
+   * aceptada por el usuario tras el estudio F2-B: redujo ~2x el ruido HF del
+   * canal de giro con ventilador 20 % y menos retardo que STRONG. El FAIL
+   * aislado en plato (`plate360-lpf1*`) se conserva sin maquillar; LIGHT no
+   * se retesta aislado y se valida junto con F2-B1 en pista F3. STRONG
+   * queda descartado. Sin filtros software: el filtrado de estimacion sigue
+   * en el EKF. Reversible volviendo a PROPERTY_DISABLE/ULTRA_LIGHT.
+   * Readback esperado: CTRL4_C=0x02 (LPF1_SEL_G=1), CTRL6_C=0x02 (FTYPE=010).
    */
-  lsm6dsr_gy_filter_lp1_set(&dev_ctx, PROPERTY_DISABLE);
+  lsm6dsr_gy_lp1_bandwidth_set(&dev_ctx, LSM6DSR_LIGHT);
+  lsm6dsr_gy_filter_lp1_set(&dev_ctx, PROPERTY_ENABLE);
 
   delay(1000);
 }

@@ -1,0 +1,3 @@
+#ifndef HOST_CROSSING_FLASH_H
+#define HOST_CROSSING_FLASH_H
+#endif

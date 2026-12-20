@@ -1,0 +1,120 @@
+$ python3 (defaults include/config.h + parseo # dump/# map,begin)
+config: MICROMETERS_PER_TICK=69.490 WHEELS_SEPARATION=125.640 LOG_DEBUG_ENABLED=0
+metadata: # dump,begin/# map,begin (legacy 47 + D21 frame=start_mark 0)/# dump,end OK (parse_odometry_log + debug_log)
+$ bash -n tools/bench/_odometry_bench.sh tools/bench/B1.sh tools/bench/B2.sh tools/bench/B3.sh tools/bench/A1.sh
+$ bash tools/bench/_odometry_bench.sh --self-test
+odometry_bench self-test: PASS (A1 FAIL materializa MANIFEST; coherence valida capturas; consistencia sin --assert; D21 metadata frame=start_mark/offset 0 y legacy 47)
+$ python3 tools/track_fidelity.py --self-test
+track_fidelity self-test: PASS (19/19)
+$ python3 tools/track_consistency.py --self-test
+track_consistency self-test: PASS (9/9)
+$ python3 tools/compare_rtmap_svg.py --self-test
+compare_rtmap_svg self-test: PASS (13/13)
+$ python3 tools/plot_odometry_track.py --self-test
+plot_odometry_track self-test: PASS (86/86)
+$ python3 tools/odometry_pose_test.py
+$ /tmp/odometry-pose-47ueiyv0/pose/test
+check set_pose.exact: PASS (pose -47,0,0)
+check set_pose.velocity_bias_intact: PASS (v/w/bias conservados)
+check set_pose.covariance_intact: PASS (P 6x6 identica)
+check set_pose.filters_intact: PASS (filtros/encoder/dt conservados)
+check set_pose.exact_custom: PASS (pose 12.5,-8.25,0.75)
+check set_pose.covariance_intact_2: PASS (P 6x6 identica)
+check reset.pose_zero: PASS (x,y,theta,v,w a cero)
+check reset.bias_preserved: PASS (bias conservado)
+check reset.covariance: PASS (P0 diag + P_BG preservada, offdiag=0)
+check reset.filters: PASS (filtros reseteados)
+check reset.generic_does_not_apply_offset: PASS (reset sin set_pose deja x=0)
+check reset_then_set_pose: PASS (secuencia D21 reset+set_pose)
+odometry_pose host tests (D21): 12/12 PASS
+$ /tmp/odometry-pose-47ueiyv0/rtmap/test
+check rtmap.begin_empty: PASS (0 muestras)
+check rtmap.add: PASS (3 muestras)
+check rtmap.first_sample_neg47: PASS (primera muestra dx=-4700 c001mm (x=-47 mm))
+check rtmap.subsequent_relative: PASS (siguientes deltas relativos normales (sin offset duplicado))
+check rtmap.accumulated_pose: PASS (acumulado 0+(-47)+10+10=-27 mm, y=1 mm)
+rtmap_offset host tests (D21): 5/5 PASS
+check robotracer.start_map_order: PASS (reset=31, set_pose=51, begin=146, add_sample=424)
+check robotracer.start_pose_constants: PASS (x=-47 mm, y=0, theta=0)
+check robotracer.metadata_frame: PASS (# map,begin frame=start_mark/start_x_mm=-47/start_y_mm=0/start_theta_deg=0)
+check generic_reset.linefollower: PASS (odometry_reset();)
+check generic_reset.dragrace: PASS (odometry_reset();)
+check generic_reset.control: PASS (odometry_reset();)
+check robotracer.call_sites: PASS (set_pose=1, reset=2)
+odometry_pose_test: PASS
+$ python3 tools/ekf_replay.py --self-test
+ekf_replay self-test: PASS (31/31)
+$ python3 tools/parse_odometry_log.py tools/fixtures/overlay_stream.txt --no-plot
+
+--- bloque de odometria 1/2 ---
+=== Resumen odometria (ligero) ===
+  muestras         : 4
+  duracion         : 0.06 s
+  cobertura        : 100.0 % (0 huecos > 50 ms)
+  dt medio         : 20.000 ms
+  distancia (pos): 78.6 mm
+  paso medio       : 26.19 mm (38.2 muestras/m)
+  cierre inicio-fin: 78.6 mm
+  rumbo final      : 2.29 deg
+  integral w fus   : 171.89 deg
+  slip (fraccion)  : 0.0 %
+  max |w|          : 50.00 rad/s (100.0 % > 5 rad/s)
+  line_offset max  : 0.0
+
+--- bloque de odometria 2/2 ---
+=== Resumen odometria (ligero) ===
+  muestras         : 361
+  duracion         : 7.20 s
+  cobertura        : 100.0 % (0 huecos > 50 ms)
+  dt medio         : 20.000 ms
+  distancia (pos): 9419.9 mm
+  paso medio       : 26.17 mm (38.2 muestras/m)
+  cierre inicio-fin: 0.0 mm
+  rumbo final      : 360.00 deg
+  integral w fus   : 20626.48 deg
+  slip (fraccion)  : 0.0 %
+  max |w|          : 50.00 rad/s (100.0 % > 5 rad/s)
+  line_offset max  : 0.0
+$ python3 tools/reconstruct_track_line.py --self-test
+F4.3d line self-test: PASS (66/66)
+$ python3 tools/track_import.py --self-test
+track_import self-test: PASS (21/21)
+$ python3 tools/compare_track_svg.py --self-test
+self-test: PASS (27 casos)
+$ python3 tools/debug_log.py --self-test
+debug_log self-test: PASS (58/58)
+$ python3 tools/crossing_bias_test.py
+# crossing_bias host: sensors.c real + odometry.c (X[S_BG]=bias, raw=lsm6dsr_get_gyro_z_radps) con sensores activos 7 (izq) y 17 (der)
+fixed bias_flips_sign: bias=0.09470 raw=0.05000 corrected=-0.04470 ref=6 pos=-360
+fixed no_bias_right: bias=0.00000 raw=0.05000 corrected=0.05000 ref=16 pos=440
+fixed bias_but_right: bias=0.09470 raw=0.12000 corrected=0.02530 ref=16 pos=440
+fixed negative_corrected: bias=0.02000 raw=-0.05000 corrected=-0.07000 ref=6 pos=-360
+baseline bias_flips_sign: bias=0.09470 raw=0.05000 corrected=-0.04470 ref=16 pos=440
+baseline no_bias_right: bias=0.00000 raw=0.05000 corrected=0.05000 ref=16 pos=440
+baseline bias_but_right: bias=0.09470 raw=0.12000 corrected=0.02530 ref=16 pos=440
+baseline negative_corrected: bias=0.02000 raw=-0.05000 corrected=-0.07000 ref=6 pos=-360
+check fixed.bias_flips_sign.left: PASS ({'case': 'bias_flips_sign', 'bias': '0.09470', 'raw': '0.05000', 'corrected': '-0.04470', 'ref': '6', 'pos': '-360', 'crossing': '0'})
+check fixed.no_bias_right.right: PASS ({'case': 'no_bias_right', 'bias': '0.00000', 'raw': '0.05000', 'corrected': '0.05000', 'ref': '16', 'pos': '440', 'crossing': '0'})
+check fixed.bias_but_right.right: PASS ({'case': 'bias_but_right', 'bias': '0.09470', 'raw': '0.12000', 'corrected': '0.02530', 'ref': '16', 'pos': '440', 'crossing': '0'})
+check fixed.negative_corrected.left: PASS ({'case': 'negative_corrected', 'bias': '0.02000', 'raw': '-0.05000', 'corrected': '-0.07000', 'ref': '6', 'pos': '-360', 'crossing': '0'})
+check baseline.raw_sign_bug_same_case: PASS ({'case': 'bias_flips_sign', 'bias': '0.09470', 'raw': '0.05000', 'corrected': '-0.04470', 'ref': '16', 'pos': '440', 'crossing': '0'})
+check baseline.no_bias_right.same: PASS ({'case': 'no_bias_right', 'bias': '0.00000', 'raw': '0.05000', 'corrected': '0.05000', 'ref': '16', 'pos': '440', 'crossing': '0'})
+crossing_bias_host: PASS (6/6)
+$ python3 tools/plot_debug_dashboard.py --self-test
+H7 theme
+H8 header
+H9 legend
+H10 layout
+plot_debug_dashboard self-test: PASS (194/194)
+$ python3 tools/robotracer_overlay.py --self-test
+VERIFY: PASS (25 checks, rows=361, txt=/tmp/tmp7_gx57s4/exotic.txt, overlay=/tmp/tmp7_gx57s4/exotic-overlay.svg, plot=-)
+VERIFY: PASS (25 checks, rows=361, txt=/tmp/tmp7_gx57s4/opr.txt, overlay=/tmp/tmp7_gx57s4/opr-overlay.svg, plot=-)
+VERIFY: PASS (38 checks, rows=361, txt=/tmp/tmp7_gx57s4/cli-default/exotic-20261220-220746.txt, overlay=/tmp/tmp7_gx57s4/cli-default/exotic-20261220-220746-overlay.svg, plot=-)
+VERIFY: PASS (29 checks, rows=361, txt=/tmp/tmp7_gx57s4/cli-plot/exotic-20261220-220750.txt, overlay=/tmp/tmp7_gx57s4/cli-plot/exotic-20261220-220750-overlay.svg, plot=/tmp/tmp7_gx57s4/cli-plot/exotic-20261220-220750-plot.svg)
+VERIFY: PASS (38 checks, rows=400, txt=/tmp/tmp7_gx57s4/cli-full/exotic-20261220-220756.txt, overlay=/tmp/tmp7_gx57s4/cli-full/exotic-20261220-220756-overlay.svg, plot=-)
+VERIFY: PASS (41 checks, rows=400, txt=/tmp/tmp7_gx57s4/cli-split/exotic-20261220-220800.txt, overlay=/tmp/tmp7_gx57s4/cli-split/exotic-20261220-220800-overlay.svg, plot=-)
+VERIFY: PASS (38 checks, rows=400, txt=/tmp/tmp7_gx57s4/cli-filtered-rerun/exotic-20261220-220812.txt, overlay=/tmp/tmp7_gx57s4/cli-filtered-rerun/exotic-20261220-220812-overlay.svg, plot=-)
+VERIFY: PASS (50 checks, rows=120, txt=/tmp/tmp7_gx57s4/cli-rtmap/exotic-20261220-220826.txt, overlay=/tmp/tmp7_gx57s4/cli-rtmap/exotic-20261220-220826-overlay.svg, plot=-)
+VERIFY: PASS (38 checks, rows=120, txt=/tmp/tmp7_gx57s4/cli-rtmap-filtered/exotic-20261220-220842.txt, overlay=/tmp/tmp7_gx57s4/cli-rtmap-filtered/exotic-20261220-220842-overlay.svg, plot=-)
+robotracer_overlay self-test: PASS (159/159)
+VERIFY: PASS (host)

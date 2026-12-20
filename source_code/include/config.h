@@ -21,8 +21,8 @@ enum ROBOT_VERSION {
   DRAGONBOT2_C = 3
 };
 
-#define MICROMETERS_PER_TICK 70.43493572812115
-#define WHEELS_SEPARATION 119.7
+#define MICROMETERS_PER_TICK 69.490
+#define WHEELS_SEPARATION 125.640
 
 /* Distancia patrón (mm) para la auto-calibración de la escala de rueda. El robot debe recorrerse exactamente esta distancia entre el reset y la confirmación. */
 #define WHEEL_SCALE_CALIBRATION_MM 2000.0f

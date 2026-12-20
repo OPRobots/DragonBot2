@@ -4,6 +4,8 @@
 
 #include <libopencm3/stm32/timer.h>
 
+#include "config.h"
+
 /* ──────────────────────────────────────────────────────────────────────────
  * Definiciones del dispositivo SRAM
  * ────────────────────────────────────────────────────────────────────────── */
@@ -69,6 +71,8 @@ typedef char sram_static_assert_odometry_debug[(sizeof(odometry_debug_log_t) <= 
 typedef char sram_static_assert_barometer[(sizeof(barometer_log_t) <= (SRAM_LOG_MAX_PAYLOAD)) ? 1 : -1];
 typedef char sram_static_assert_barometer_debug[(sizeof(barometer_debug_log_t) <= (SRAM_LOG_MAX_PAYLOAD)) ? 1 : -1];
 typedef char sram_static_assert_yaw_step_debug[(sizeof(yaw_step_debug_log_t) <= (SRAM_LOG_MAX_PAYLOAD)) ? 1 : -1];
+typedef char sram_static_assert_ekf_input_debug[(sizeof(ekf_input_debug_log_t) <= (SRAM_LOG_MAX_PAYLOAD)) ? 1 : -1];
+typedef char sram_static_assert_ekf_input_debug_layout[(sizeof(ekf_input_debug_log_t) == 17) ? 1 : -1];
 typedef char sram_static_assert_log_macroarray[(sizeof(log_macroarray_t) <= (SRAM_LOG_MAX_PAYLOAD)) ? 1 : -1];
 typedef char sram_static_assert_log_macroarray_fields[(LOG_MACROARRAY_FIELDS > 0) ? 1 : -1];
 typedef char sram_static_assert_log_macroarray_layout
@@ -569,10 +573,18 @@ bool sram_log_is_paused(void) {
  * Sistema de logs: volcado
  * ────────────────────────────────────────────────────────────────────────── */
 
+#if LOG_DEBUG_ENABLED
+static bool sram_flush_override = false;
+#endif
+
 void sram_store(uint32_t budget_cycles) {
   sram_stat_flush_calls++;
 
+#if LOG_DEBUG_ENABLED
+  if ((sram_log_paused && !sram_flush_override) || sram_store_busy) {
+#else
   if (sram_log_paused || sram_store_busy) {
+#endif
     return;
   }
   sram_store_busy = true;
@@ -628,6 +640,33 @@ void sram_store(uint32_t budget_cycles) {
   sram_store_busy = false;
 }
 
+#if LOG_DEBUG_ENABLED
+void sram_flush_pending(void) {
+  bool was_paused = sram_log_is_paused();
+  /* Pausa el log y el SPI de los slots del SysTick mientras el volcado usa
+   * la SRAM desde el hilo principal. */
+  sram_log_set_paused(true);
+  sram_flush_override = true;
+
+  uint32_t guard = 0;
+  while (sram_log_pending() > 0u && guard < 1024u) {
+    uint16_t before = sram_ring_tail;
+    sram_store(0xFFFFFFFFu);
+    guard++;
+    if (sram_ring_tail == before) {
+      break; /* sin progreso: SRAM llena o error de escritura */
+    }
+  }
+
+  sram_flush_override = false;
+  if (sram_cached_header_valid) {
+    /* Fuerza cabecera en SRAM aunque el último volcado no la marcara dirty. */
+    sram_cache_store();
+  }
+  sram_log_set_paused(was_paused);
+}
+#endif
+
 /* ──────────────────────────────────────────────────────────────────────────
  * Diagnóstico / test
  * ────────────────────────────────────────────────────────────────────────── */
@@ -651,6 +690,10 @@ static int32_t sram_expected_payload_size(sram_record_type_t type) {
       return (int32_t)sizeof(yaw_step_debug_log_t);
     case SRAM_TYPE_LOG_MACROARRAY:
       return (int32_t)sizeof(log_macroarray_t);
+#if LOG_DEBUG_ENABLED
+    case SRAM_TYPE_EKF_INPUT_DEBUG:
+      return (int32_t)sizeof(ekf_input_debug_log_t);
+#endif
     default:
       return -1;
   }
@@ -1021,6 +1064,23 @@ static bool sram_print_yaw_step_debug_log(bool print_labels, const void *data, u
   return true;
 }
 
+#if LOG_DEBUG_ENABLED
+static bool sram_print_ekf_input_debug_log(bool print_labels, const void *data, uint16_t size) {
+  if (size != sizeof(ekf_input_debug_log_t)) {
+    printf("ERROR  [ekf input debug size mismatch %u vs %u]\n", size, (uint16_t)sizeof(ekf_input_debug_log_t));
+    return false;
+  }
+  const ekf_input_debug_log_t *log = (const ekf_input_debug_log_t *)data;
+  if (print_labels) {
+    printf("t,dl_ticks,dr_ticks,gyro_rate,dt,flags\n");
+  }
+  printf("%ld,%d,%d,%.6f,%.9g,%u\n", (long)log->timestamp_ms, (int)log->left_diff_ticks,
+         (int)log->right_diff_ticks, log->gyro_rate, log->dt, (unsigned)log->flags);
+  return true;
+}
+
+#endif
+
 void sram_print_logs(sram_record_type_t type) {
   bool was_paused = sram_log_is_paused();
   sram_log_set_paused(true);
@@ -1070,6 +1130,11 @@ void sram_print_logs(sram_record_type_t type) {
       case SRAM_TYPE_LOG_MACROARRAY:
         printed = sram_print_log_macroarray(print_labels, &buffer.log_macroarray, stored_size);
         break;
+#if LOG_DEBUG_ENABLED
+      case SRAM_TYPE_EKF_INPUT_DEBUG:
+        printed = sram_print_ekf_input_debug_log(print_labels, &buffer.ekf_input_debug, stored_size);
+        break;
+#endif
       default:
         printf("ERROR  [unknown type 0x%02X, %u bytes]\n", rec_type, stored_size);
         break;

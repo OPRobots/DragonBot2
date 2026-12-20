@@ -1,0 +1,13 @@
+#ifndef HOST_CROSSING_ADC_H
+#define HOST_CROSSING_ADC_H
+#define ADC_CHANNEL0 0
+#define ADC_CHANNEL1 1
+#define ADC_CHANNEL2 2
+#define ADC_CHANNEL3 3
+#define ADC_CHANNEL4 4
+#define ADC_CHANNEL5 5
+#define ADC_CHANNEL10 10
+#define ADC_CHANNEL11 11
+#define ADC_CHANNEL12 12
+#define ADC_CHANNEL13 13
+#endif

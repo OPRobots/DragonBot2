@@ -15,7 +15,8 @@ Con ``--plot`` anade ``<pista>-<YYYYMMDD-HHMMSS>-plot.svg`` (lienzo limpio).
 Uso:
     python3 tools/robotracer_overlay.py [--from-file PATH | --port DEV]
         [--baud N] [--track {opr,exotic} | --svg PATH]
-        [--output-dir DIR] [--timeout S] [--idle-timeout S] [--plot] [--quiet]
+        [--output-dir DIR] [--timeout S] [--idle-timeout S] [--plot]
+        [--raw] [--quiet]
     python3 tools/robotracer_overlay.py --self-test
     python3 tools/robotracer_overlay.py --verify-artifacts TXT OVERLAY [--plot PLOT] [--min-rows N]
 
@@ -61,7 +62,10 @@ from plot_odometry_track import (  # noqa: E402
     render_overlay,
     render_plot,
 )
-from reconstruct_track_line import ArrayGeometry  # noqa: E402
+from reconstruct_track_line import (  # noqa: E402
+    START_ANCHOR_OFFSET_MM,
+    ArrayGeometry,
+)
 from track_import import load_track_auto  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -495,9 +499,19 @@ def render_artifacts(
     timestamp: str,
     overlay_path: Path,
     plot_path: Optional[Path] = None,
+    start_anchor_offset_mm: Optional[float] = None,
+    start_anchor_disabled: bool = False,
 ) -> int:
     track = load_track_auto(svg)
-    run = build_run(txt, track, ArrayGeometry(), line_frame=False, label=label)
+    run = build_run(
+        txt,
+        track,
+        ArrayGeometry(),
+        line_frame=False,
+        label=label,
+        start_anchor_offset_mm=start_anchor_offset_mm,
+        start_anchor_disabled=start_anchor_disabled,
+    )
     title = (
         f"{label} {timestamp} | solida: linea reconstruida | "
         "discontinua: pose del eje"
@@ -1895,7 +1909,7 @@ def _selftest() -> int:
             value = match.group(1)
             if optional and value == "-":
                 return None
-            return Path(value)
+            return Path(value.strip())
 
         # CLI: --raw guarda el volcado completo; el .txt sigue filtrado.
         raw_dir = out / "cli-raw"
@@ -2816,6 +2830,71 @@ def _selftest() -> int:
                 full_rtmap is not None and full_rtmap.group(1) == "absent",
             )
 
+        # D21: overlay propaga frame/offset; nuevo frame=start_mark -> 0.
+        if "exotic" in generated:
+            legacy_overlay_text = generated["exotic"][1].read_text(encoding="utf-8")
+            check(
+                "d21.overlay_legacy_offset",
+                'data-start-frame="legacy"' in legacy_overlay_text
+                and 'data-start-anchor-offset-mm="47.0"' in legacy_overlay_text,
+                "faltan atributos legacy en overlay",
+            )
+        d21_fixture = out / "fixture-d21.txt"
+        d21_fixture.write_text(
+            fixture_text().replace(
+                "# map,begin,valid=0",
+                "# map,begin,format=1,source=robotracer,valid=0,"
+                "frame=start_mark,start_distance_mm=0,end_distance_mm=0,"
+                "start_x_mm=-47.00,start_y_mm=0.00,start_theta_deg=0.00",
+                1,
+            ),
+            encoding="utf-8",
+        )
+        d21_stream = OverlayFilter()
+        d21_stop = capture_file(d21_fixture, d21_stream)
+        check("d21.fixture.stop", d21_stop == STOP_DUMP_END, d21_stop)
+        d21_txt = out / "d21.txt"
+        atomic_write(d21_txt, filtered_text(d21_stream.kept, "file", "exotic"))
+        d21_overlay = out / "d21-overlay.svg"
+        try:
+            render_artifacts(
+                d21_txt,
+                resolve_svg("exotic", None),
+                "exotic",
+                "20260102-030405",
+                d21_overlay,
+                None,
+            )
+            d21_text = d21_overlay.read_text(encoding="utf-8")
+            check(
+                "d21.overlay_new_offset_0",
+                'data-start-frame="start_mark"' in d21_text
+                and 'data-start-anchor-offset-mm="0.0"' in d21_text
+                and 'data-start-anchor-offset-source="metadata:frame=start_mark"'
+                in d21_text,
+                "overlay D21 sin frame/offset 0",
+            )
+            d21_override = out / "d21-override-overlay.svg"
+            render_artifacts(
+                d21_txt,
+                resolve_svg("exotic", None),
+                "exotic",
+                "20260102-030405",
+                d21_override,
+                None,
+                START_ANCHOR_OFFSET_MM,
+            )
+            d21_override_text = d21_override.read_text(encoding="utf-8")
+            check(
+                "d21.overlay_explicit_override",
+                'data-start-anchor-offset-mm="47.0"' in d21_override_text
+                and 'data-start-anchor-offset-source="flag:start_anchor_offset_mm"'
+                in d21_override_text,
+                "overlay D21 override no aplicado",
+            )
+        except Exception as error:  # noqa: BLE001 - self-test informa el fallo
+            check("d21.overlay", False, str(error))
+
     if failures:
         print(f"robotracer_overlay self-test: FAIL ({cases - len(failures)}/{cases})")
         for failure in failures:
@@ -2884,6 +2963,24 @@ def _parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--quiet", action="store_true", help="silencia el progreso por stderr"
+    )
+    anchor_group = parser.add_mutually_exclusive_group()
+    anchor_group.add_argument(
+        "--start-anchor-offset-mm",
+        type=float,
+        default=None,
+        help=(
+            "offset de anclaje robot->SVG (mm) hacia atras desde START a lo "
+            "largo de su tangente; afecta a pose y linea por igual sin cambiar "
+            f"odometria/RTMAP crudos (defecto auto: 0 si # map,begin "
+            f"frame=start_mark/start_x=-47; {START_ANCHOR_OFFSET_MM:.1f} en "
+            "capturas antiguas)"
+        ),
+    )
+    anchor_group.add_argument(
+        "--no-start-anchor-offset",
+        action="store_true",
+        help="desactiva el offset de anclaje START (equivalente a offset 0)",
     )
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument(
@@ -2998,6 +3095,8 @@ def _run(args: argparse.Namespace) -> int:
         )
         return 2 if stop == STOP_IO_ERROR else 3
 
+    anchor_offset = args.start_anchor_offset_mm
+    anchor_disabled = args.no_start_anchor_offset
     with_dashboard = not args.no_dashboard
     paths = pick_names(
         args.output_dir,
@@ -3025,7 +3124,14 @@ def _run(args: argparse.Namespace) -> int:
                 raw_failed = True
         progress.rendering()
         render_artifacts(
-            paths.txt, svg, label, paths.timestamp, paths.overlay, paths.plot
+            paths.txt,
+            svg,
+            label,
+            paths.timestamp,
+            paths.overlay,
+            paths.plot,
+            anchor_offset,
+            anchor_disabled,
         )
     except (OSError, ValueError) as error:
         print(f"error de render: {error}", file=sys.stderr)

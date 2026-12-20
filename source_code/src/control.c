@@ -1,6 +1,9 @@
 #include "control.h"
 
 #include "bmp280.h"
+#if LOG_DEBUG_ENABLED
+#include "robotracer.h"
+#endif
 
 static volatile bool race_started = false;
 static volatile uint32_t race_finish_ms = 0;
@@ -109,7 +112,8 @@ static float get_measured_linear_speed(void) {
 }
 
 static float get_measured_angular_speed(void) {
-  return lsm6dsr_get_gyro_z_radps();
+  /* F2-A: consumidor con la tasa corregida por el bias del EKF. */
+  return odometry_get_gyro_rate_corrected();
 }
 
 /* ── Logs ligeros (perfil de carrera) ───────────────────────────────────── */
@@ -209,6 +213,34 @@ static void log_barometer_debug_sample(void) {
   };
   sram_log(SRAM_TYPE_BAROMETER_DEBUG, &log, sizeof(log));
 }
+
+#if LOG_DEBUG_ENABLED
+/* F2-A/D9: entradas del EKF a 1 kHz durante la vuelta.
+ *
+ * Se emite en el slot de control (1 kHz) con los mismos deltas de encoder y
+ * la misma medida de giro que consumió odometry_update() en el ciclo, más el
+ * dt real y el flag de muestra nueva que consumió el EKF. Solo registra en la
+ * ventana activa de vuelta (RT_EXPLORE/RT_ENDING) para no llenar la SRAM antes
+ * de START ni durante el guardado del mapa tras END. */
+static bool log_ekf_input_active(void) {
+  if (!is_race_started()) {
+    return false;
+  }
+  enum robotracer_phase phase = robotracer_get_phase();
+  return phase == RT_EXPLORE || phase == RT_ENDING;
+}
+
+static void log_ekf_input_sample(void) {
+  ekf_input_debug_log_t log = {
+      .left_diff_ticks = (int16_t)get_encoder_left_diff_ticks(),
+      .right_diff_ticks = (int16_t)get_encoder_right_diff_ticks(),
+      .gyro_rate = lsm6dsr_get_gyro_z_radps(),
+      .dt = odometry_get_dt(),
+      .flags = odometry_get_gyro_sample_used() ? SRAM_EKF_INPUT_FLAG_GYRO_READY : 0u,
+  };
+  sram_log(SRAM_TYPE_EKF_INPUT_DEBUG, &log, sizeof(log));
+}
+#endif
 
 /**
  * @brief Comprueba si hay movimiento real en el robot
@@ -552,6 +584,11 @@ void control_loop(void) {
   log_control();
   log_odometry();
   log_barometer();
+#if LOG_DEBUG_ENABLED
+  if (log_ekf_input_active()) {
+    log_ekf_input_sample();
+  }
+#endif
 }
 
 void emergency_stop(void) {

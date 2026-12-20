@@ -1,6 +1,9 @@
 #include <debug.h>
 
+#include <math.h>
+
 #include "bmp280.h"
+#include "robotracer.h"
 
 static bool debug_enabled = false;
 static uint32_t debug_last_print_ms = 0;
@@ -284,18 +287,40 @@ void debug_from_config(uint8_t type) {
   if (debug_enabled) {
     set_RGB_color(0, 50, 0);
     switch (type) {
-      case DEBUG_SRAM:
+      case DEBUG_SRAM: {
+#if LOG_DEBUG_ENABLED
+        bool dump_was_paused = sram_log_is_paused();
+        sram_flush_pending();
+        sram_log_set_paused(true);
+#endif
+        bool flush_ok = (sram_log_pending() == 0u);
+        printf("# dump,begin,format=1,source=debug_sram,log_debug=%d,records=%u,dropped=%u,flush_ok=%d,wheel_scale_x100=%ld,wheel_sep_x100=%ld\n",
+               is_log_debug_enabled() ? 1 : 0,
+               (unsigned)sram_get_total_records(),
+               (unsigned)sram_log_dropped(),
+               flush_ok ? 1 : 0,
+               (long)lroundf(get_micrometers_per_tick() * 100.0f),
+               (long)lroundf(get_wheels_separation() * 100.0f));
+        robotracer_print_lap_metadata();
         sram_print_logs(SRAM_TYPE_CONTROL);
         sram_print_logs(SRAM_TYPE_CONTROL_DEBUG);
         sram_print_logs(SRAM_TYPE_ODOMETRY);
         sram_print_logs(SRAM_TYPE_ODOMETRY_DEBUG);
+#if LOG_DEBUG_ENABLED
+        sram_print_logs(SRAM_TYPE_EKF_INPUT_DEBUG);
+#endif
         sram_print_logs(SRAM_TYPE_BAROMETER);
         sram_print_logs(SRAM_TYPE_BAROMETER_DEBUG);
         sram_print_logs(SRAM_TYPE_LOG_MACROARRAY);
         rt_map_print();
+        printf("# dump,end,format=1,source=debug_sram\n");
+#if LOG_DEBUG_ENABLED
+        sram_log_set_paused(dump_was_paused);
+#endif
         debug_enabled = false;
         menu_config_reset_values();
         break;
+      }
       case DEBUG_TYPE_SENSORS_RAW:
         debug_sensors_raw();
         break;

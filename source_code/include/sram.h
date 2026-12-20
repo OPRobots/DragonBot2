@@ -47,6 +47,10 @@ enum {
   SRAM_TYPE_YAW_STEP_DEBUG = 0x07,
   SRAM_TYPE_LOG_MACROARRAY = 0x08,
   /* ── USER TYPES (0x09 – 0xFE) ── */
+  /* F2-A/D9: entradas del EKF a 1 kHz durante la vuelta (solo build debug).
+   * Reproduce el ciclo a ciclo de odometry_update(): deltas crudos de encoder,
+   * gyro_rate consumido, dt real y flag de muestra nueva de giro. */
+  SRAM_TYPE_EKF_INPUT_DEBUG = 0x09,
   SRAM_TYPE_INVALID = 0xFE,
 };
 
@@ -147,6 +151,24 @@ typedef struct __attribute__((packed)) {
   float gyro_rate;
 } yaw_step_debug_log_t;
 
+/* F2-A/D9: una muestra por ciclo de odometry_update() a 1 kHz (17 B).
+ *
+ *  - `left_diff_ticks` / `right_diff_ticks`: deltas crudos del ciclo.
+ *  - `gyro_rate`: misma medida (rad/s) que consume el EKF.
+ *  - `dt`: dt real usado por el EKF (read_cycle_counter, float32); el
+ *    timestamp en ms no basta para reproducir la predicción/integración.
+ *  - `flags`: bit 0 = `lsm6dsr_gyro_sample_ready()` fue true en el ciclo.
+ * Payload 17 B + cabecera 3 B = 20 B/registro (~98 KB por vuelta de ~4,9 s). */
+#define SRAM_EKF_INPUT_FLAG_GYRO_READY 0x01u
+typedef struct __attribute__((packed)) {
+  uint32_t timestamp_ms;
+  int16_t left_diff_ticks;
+  int16_t right_diff_ticks;
+  float gyro_rate;
+  float dt;
+  uint8_t flags;
+} ekf_input_debug_log_t; /* 17 B */
+
 /**
  * Log comodín. Si se añaden o quitan campos, actualizar
  * LOG_MACROARRAY_FIELDS, el struct anónimo y las etiquetas; los static_assert
@@ -190,6 +212,7 @@ typedef union {
   barometer_log_t barometer;
   barometer_debug_log_t barometer_debug;
   yaw_step_debug_log_t yaw_step_debug;
+  ekf_input_debug_log_t ekf_input_debug;
   log_macroarray_t log_macroarray;
 } sram_log_t;
 
@@ -242,6 +265,16 @@ uint16_t sram_log_dropped(void);
  * vaciar el ring, agotar @p budget_cycles o alcanzar SRAM_LOG_FLUSH_BATCH_MAX.
  */
 void sram_store(uint32_t budget_cycles);
+
+/**
+ * @brief Vacía el ring al completo y sincroniza la cabecera de SRAM.
+ *
+ * Uso solo en el volcado debug (LOG_DEBUG_ENABLED=1): pausa el log (y el SPI
+ * de los slots del SysTick) mientras vacía el ring y escribe la cabecera
+ * cacheada, de modo que la lectura de `records`/bloques no dependa de una
+ * cabecera diferida o de una transacción SPI interrumpida.
+ */
+void sram_flush_pending(void);
 
 void sram_log_set_paused(bool paused);
 bool sram_log_is_paused(void);

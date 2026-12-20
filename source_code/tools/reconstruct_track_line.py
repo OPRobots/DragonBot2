@@ -19,10 +19,19 @@ reconstruida**, no sobre la pose del eje:
 radianes; `line_offset` esta en las mismas unidades que el firmware (±1000;
 ±920 son los sensores extremos) y cada sensor dista 80 unidades.
 
-La alineacion con el SVG es la del propio marco de la odometria: la pose se
-resetea en START con theta=0, que coincide con el punto y la tangente de START
-del SVG. Por eso se aplica esa transformada sin escala libre (escala=1): la
-longitud de la linea es diagnostico, no se corrige.
+La alineacion con el SVG es la del propio marco de la odometria, sin escala
+libre (escala=1): la longitud de la linea es diagnostico, no se corrige. Por
+defecto el origen robot se ancla `START_ANCHOR_OFFSET_MM` mm (47 mm) detras del
+punto START a lo largo de su tangente. Esa distancia es la separacion
+longitudinal medida entre el sensor de marcas y el eje de giro: el sensor de
+marcas esta 47 mm por delante del eje en el sentido de la marcha y, cuando
+detecta la marca bajo el sensor, el eje (origen robot 0,0) queda 47 mm detras
+de la marca. Anclar el origen robot al SVG START = -47 mm a lo largo de la
+tangente de START (offset de representacion D19, aplicado por igual a pose y
+linea via `frame_similarity`). Es solo anclaje
+robot->SVG: no modifica la captura, la odometria ni el RTMAP crudos. Se puede
+sobreescribir con `--start-anchor-offset-mm` o desactivar con
+`--no-start-anchor-offset` (0 = anclaje clasico en START).
 
 Metricas (D33/D14/D10.2)
 ------------------------
@@ -52,6 +61,7 @@ Uso
 ---
     python3 tools/reconstruct_track_line.py <captura.csv> --out <prefijo> \\
         [--svg <track.svg>] [--fit-array] [--check-end] [--line-frame] \\
+        [--start-anchor-offset-mm MM | --no-start-anchor-offset] \\
         [--json] [--line-points] [--assert-d33] [--assert-geometry]
 
 `--assert-d33` sale distinto de 0 si falla D33 (`scale <= 1.04`,
@@ -112,6 +122,83 @@ ARRAY_CLIP_UNITS = 920.0  # |line_offset| > 920: fuera del ultimo sensor
 ARRAY_RADIUS_MM = 60.0
 ARRAY_CENTER_MM = 111.600
 ARRAY_HALF_ANGLE_DEG = 51.35
+
+# Offset de anclaje START robot -> SVG (solo representacion/evaluacion, D19).
+# Distancia longitudinal medida entre el sensor de marcas y el eje de giro: el
+# sensor de marcas esta 47 mm por delante del eje en el sentido de la marcha;
+# cuando la marca queda bajo el sensor, el eje (origen robot 0,0) esta 47 mm
+# DETRAS de la marca. Por tanto se ancla el origen robot a -47 mm a lo largo de
+# la tangente de START, aplicado a AMBAS trazas (pose y linea). No es una
+# distancia lateral ni el timing de trigger (~0-3 mm); 45 mm es la medida
+# alternativa/borde (~2 mm de tolerancia de montaje).
+# Convencion: positivo = el origen robot (0,0) se ancla `offset` mm DETRAS de
+# START a lo largo de la tangente de START, de modo que las polilineas
+# robot->SVG se desplazan -offset*t_start. No cambia odometria, RTMAP,
+# calibracion, firmware ni datos crudos; solo `frame_similarity` (y por tanto
+# residuos, marcas y error_end de la representacion) lo aplica. `0.0` replica
+# el anclaje clasico en el punto START; `--no-start-anchor-offset` lo desactiva.
+START_ANCHOR_OFFSET_MM = 47.0
+
+# D21: metadato `# map,begin` que declara que la odometria ya esta expresada
+# en el marco fisico de la marca START (eje en start_x_mm=-47 al detectar START).
+# En capturas nuevas el firmware aplica el offset una sola vez; las tools no
+# deben volver a aplicar START_ANCHOR_OFFSET_MM. Capturas antiguas sin este
+# metadato (start_x_mm=0) conservan el default 47 mm.
+START_FRAME_START_MARK = "start_mark"
+
+
+def metadata_start_frame(meta: Optional[dict]) -> str:
+    """Frame declarado en `# map,begin` (`legacy` si no existe)."""
+    if not isinstance(meta, dict):
+        return "legacy"
+    map_begin = meta.get("map_begin", {})
+    if not isinstance(map_begin, dict):
+        return "legacy"
+    frame = str(map_begin.get("frame", "") or "").strip()
+    if frame:
+        return frame
+    return "legacy"
+
+
+def resolve_start_anchor_offset(
+    meta: Optional[dict],
+    explicit_mm: Optional[float] = None,
+    disabled: bool = False,
+) -> tuple[float, str]:
+    """Resuelve el offset de anclaje robot->SVG sin doble correccion (D21).
+
+    Precedencia:
+    1. `disabled` (`--no-start-anchor-offset`) -> 0.0.
+    2. `explicit_mm` (`--start-anchor-offset-mm`) -> valor explicito.
+    3. `# map,begin` con `frame=start_mark` -> 0.0 (firmware D21 ya aplico -47).
+    4. `# map,begin` con `start_x_mm ~= -47` y `start_y_mm ~= 0` -> 0.0.
+    5. Captura antigua/sin metadatos -> `START_ANCHOR_OFFSET_MM` (47 mm).
+
+    Devuelve `(offset_mm, source)` con una fuente estable para metricas/JSON.
+    """
+    if disabled:
+        return 0.0, "flag:no_start_anchor_offset"
+    if explicit_mm is not None:
+        return float(explicit_mm), "flag:start_anchor_offset_mm"
+    if isinstance(meta, dict):
+        map_begin = meta.get("map_begin", {})
+        if isinstance(map_begin, dict):
+            frame = str(map_begin.get("frame", "") or "").strip()
+            if frame == START_FRAME_START_MARK:
+                return 0.0, f"metadata:frame={START_FRAME_START_MARK}"
+            try:
+                start_x = float(map_begin.get("start_x_mm"))
+                start_y = float(map_begin.get("start_y_mm", "0"))
+            except (TypeError, ValueError):
+                start_x = start_y = None
+            if (
+                start_x is not None
+                and start_y is not None
+                and abs(start_x + START_ANCHOR_OFFSET_MM) <= 0.5
+                and abs(start_y) <= 0.5
+            ):
+                return 0.0, "metadata:start_pose=-47"
+    return START_ANCHOR_OFFSET_MM, "legacy_default"
 
 # Unidades de firmware -> mm del centroide del array (ROADMAP line_loop_2000
 # §5.1): 80 u por sensor y 4,675 mm entre sensores -> 0,0584375 mm/u.
@@ -496,14 +583,31 @@ def d10_2_checks(
     return checks, low, high
 
 
-def frame_similarity(track: Track) -> Similarity:
-    """Transformada marco robot -> marco SVG Y-arriba (START + rumbo de START)."""
-    start_heading = math.atan2(-track.start_tangent[1], track.start_tangent[0])
+def frame_similarity(
+    track: Track,
+    start_anchor_offset_mm: float = START_ANCHOR_OFFSET_MM,
+) -> Similarity:
+    """Transformada marco robot -> marco SVG Y-arriba (START + rumbo de START).
+
+    `start_anchor_offset_mm` es la distancia longitudinal sensor de marcas-eje
+    (47 mm): el sensor de marcas esta 47 mm por delante del eje y, al detectar
+    la marca, el eje (origen robot) queda 47 mm detras de la marca. Anclar el
+    origen robot al SVG START equivale a desplazarlo `offset` mm detras de
+    START a lo largo de la tangente de START (pose y linea se mueven
+    `-offset * t_start` en SVG). Es un offset de anclaje de representacion:
+    afecta por igual a pose y linea, no a la odometria/RTMAP crudos.
+    """
+    tangent_x, tangent_y = track.start_tangent
+    norm = math.hypot(tangent_x, tangent_y)
+    if norm == 0.0:
+        raise ValueError("start_tangent nulo: no se puede aplicar el offset de anclaje")
+    tx_unit, ty_unit = tangent_x / norm, tangent_y / norm
+    start_heading = math.atan2(-ty_unit, tx_unit)
     return Similarity(
         scale=1.0,
         rotation_rad=start_heading,
-        tx=track.start_point[0],
-        ty=-track.start_point[1],
+        tx=track.start_point[0] - start_anchor_offset_mm * tx_unit,
+        ty=-track.start_point[1] + start_anchor_offset_mm * ty_unit,
     )
 
 
@@ -807,13 +911,16 @@ def analyze(
     first_curve_mm: float,
     line_frame: bool = False,
     include_points: bool = False,
+    start_anchor_offset_mm: float = START_ANCHOR_OFFSET_MM,
+    start_anchor_source: str = "default",
+    start_frame: str = "legacy",
 ) -> dict:
     line_robot, clipped, used = reconstruct_line(rows, geometry)
     pose_robot = robot_points(rows)
     if len(line_robot) < 2:
         raise InstrumentError("la linea reconstruida tiene menos de 2 muestras")
 
-    similarity = frame_similarity(track)
+    similarity = frame_similarity(track, start_anchor_offset_mm)
     line_down = to_svg_down(line_robot, similarity)
     pose_down = to_svg_down(pose_robot, similarity)
 
@@ -951,6 +1058,9 @@ def analyze(
     geometry_pass = checks["scale"] and checks["first_marks"]
     payload = {
         "geometry": geometry.as_dict(),
+        "start_anchor_offset_mm": float(start_anchor_offset_mm),
+        "start_anchor_offset_source": start_anchor_source,
+        "start_frame": start_frame,
         "line_samples": len(line_robot),
         "clipped_samples": clipped,
         "line_length_mm": line_length,
@@ -1067,6 +1177,9 @@ def fit_array(
     projector: Projector,
     base: dict,
     line_frame: bool = False,
+    start_anchor_offset_mm: float = START_ANCHOR_OFFSET_MM,
+    start_anchor_source: str = "default",
+    start_frame: str = "legacy",
 ) -> dict:
     """Cross-check de las 4 combinaciones discretas (sin fit continuo).
 
@@ -1091,6 +1204,9 @@ def fit_array(
                 geometry,
                 base["first_curve_mm"],
                 line_frame=line_frame,
+                start_anchor_offset_mm=start_anchor_offset_mm,
+                start_anchor_source=start_anchor_source,
+                start_frame=start_frame,
             )
             score = abs(metrics["line_length_mm"] - track.lap_mm) + (
                 metrics["line_residual_mean_mm"] or 0.0
@@ -1175,7 +1291,11 @@ def build_report(
         f"end_s_mm={track.end_s_mm:.1f},lap_mm={track.lap_mm:.1f},"
         f"start_heading_deg={math.degrees(math.atan2(-track.start_tangent[1], track.start_tangent[0])):.3f}",
         "# f43d,frame="
-        f"frame={metrics['end_frame']},arm_start_mm={metrics['arm_start_mm']:.1f},"
+        f"frame={metrics['end_frame']},"
+        f"start_anchor_offset_mm={metrics.get('start_anchor_offset_mm', START_ANCHOR_OFFSET_MM):.1f},"
+        f"start_anchor_offset_source={metrics.get('start_anchor_offset_source', 'default')},"
+        f"start_frame={metrics.get('start_frame', 'legacy')},"
+        f"arm_start_mm={metrics['arm_start_mm']:.1f},"
         f"arm_end_mm={metrics['arm_end_mm']:.1f},"
         f"line_start_pose_mm={metrics['line_start_pose_frame_mm']:.1f},"
         f"line_frame_start_mm={metrics['line_frame_start_mm']:.1f},"
@@ -1658,7 +1778,14 @@ def _selftest(tmp: Path) -> int:
 
     rows_window = window(capture_a)
     projector = Projector(track)
-    metrics = analyze(rows_window, track, projector, ArrayGeometry(), 2000.0)
+    metrics = analyze(
+        rows_window,
+        track,
+        projector,
+        ArrayGeometry(),
+        2000.0,
+        start_anchor_offset_mm=0.0,
+    )
 
     # Independencia real del SVG: el unico dato del SVG que entraba en L_indep
     # era `lap_mm` (ventana = 3 % de la vuelta). Se perturba 1.600 -> 1.797 mm
@@ -1671,6 +1798,7 @@ def _selftest(tmp: Path) -> int:
         Projector(perturbed_track),
         ArrayGeometry(),
         2000.0,
+        start_anchor_offset_mm=0.0,
     )
     check(
         "line.independent_ignores_svg",
@@ -1702,9 +1830,11 @@ def _selftest(tmp: Path) -> int:
     )
     line_first = to_svg_down(
         reconstruct_line(rows_window, ArrayGeometry())[0][:1],
-        frame_similarity(track),
+        frame_similarity(track, 0.0),
     )[0]
-    pose_first = to_svg_down(robot_points(rows_window)[:1], frame_similarity(track))[0]
+    pose_first = to_svg_down(
+        robot_points(rows_window)[:1], frame_similarity(track, 0.0)
+    )[0]
     check(
         "line.starts_at_start",
         distance(line_first, track.start_point) < 1.0,
@@ -1714,6 +1844,117 @@ def _selftest(tmp: Path) -> int:
         "line.arm",
         abs(distance(pose_first, line_first) - ARRAY_CENTER_MM) < 1.0,
         f"{distance(pose_first, line_first):.1f}",
+    )
+    offset_frame = frame_similarity(track, START_ANCHOR_OFFSET_MM)
+    origin_default = to_svg_down([(0.0, 0.0)], offset_frame)[0]
+    tangent = track.start_tangent
+    expected_origin = (
+        track.start_point[0] - START_ANCHOR_OFFSET_MM * tangent[0],
+        track.start_point[1] - START_ANCHOR_OFFSET_MM * tangent[1],
+    )
+    check(
+        "frame.offset_default",
+        distance(origin_default, expected_origin) < 1e-6,
+        f"{origin_default} vs {expected_origin}",
+    )
+    zero_origin = to_svg_down([(0.0, 0.0)], frame_similarity(track, 0.0))[0]
+    check(
+        "frame.offset_zero",
+        distance(zero_origin, track.start_point) < 1e-6,
+        f"{zero_origin}",
+    )
+    default_metrics = analyze(
+        rows_window, track, projector, ArrayGeometry(), 2000.0
+    )
+    check(
+        "frame.offset_analyze_default",
+        abs(default_metrics["start_anchor_offset_mm"] - START_ANCHOR_OFFSET_MM) < 1e-9,
+        str(default_metrics.get("start_anchor_offset_mm")),
+    )
+    default_line_first = to_svg_down(
+        reconstruct_line(rows_window, ArrayGeometry())[0][:1],
+        frame_similarity(track, START_ANCHOR_OFFSET_MM),
+    )[0]
+    expected_line_first = (
+        line_first[0] - START_ANCHOR_OFFSET_MM * tangent[0],
+        line_first[1] - START_ANCHOR_OFFSET_MM * tangent[1],
+    )
+    check(
+        "frame.offset_shifts_both",
+        distance(default_line_first, expected_line_first) < 1e-6
+        and abs(default_metrics["scale"] - metrics["scale"]) < 1e-9
+        and abs(default_metrics["d_theta_deg"] - metrics["d_theta_deg"]) < 1e-9
+        and default_metrics["pose_error_end_mm"]
+        != metrics["pose_error_end_mm"],
+        f"line={default_line_first} pose_end={default_metrics['pose_error_end_mm']:.1f}",
+    )
+    # D21: resolucion de offset por metadatos sin doble correccion.
+    legacy_meta = {
+        "map_begin": {
+            "format": "1",
+            "start_x_mm": "0",
+            "start_y_mm": "0",
+            "start_distance_mm": "0",
+        }
+    }
+    new_meta = {
+        "map_begin": {
+            "format": "1",
+            "frame": "start_mark",
+            "start_x_mm": "-47.00",
+            "start_y_mm": "0.00",
+            "start_theta_deg": "0.00",
+        }
+    }
+    check(
+        "d21.legacy_offset_47",
+        resolve_start_anchor_offset(legacy_meta) == (START_ANCHOR_OFFSET_MM, "legacy_default")
+        and resolve_start_anchor_offset({})[0] == START_ANCHOR_OFFSET_MM,
+        str(resolve_start_anchor_offset(legacy_meta)),
+    )
+    new_offset, new_source = resolve_start_anchor_offset(new_meta)
+    check(
+        "d21.new_frame_offset_0",
+        new_offset == 0.0 and new_source == "metadata:frame=start_mark",
+        f"{new_offset} {new_source}",
+    )
+    pose_meta = {"map_begin": {"format": "1", "start_x_mm": "-47.00", "start_y_mm": "0.00"}}
+    check(
+        "d21.new_start_pose_offset_0",
+        resolve_start_anchor_offset(pose_meta) == (0.0, "metadata:start_pose=-47"),
+        str(resolve_start_anchor_offset(pose_meta)),
+    )
+    check(
+        "d21.explicit_override",
+        resolve_start_anchor_offset(new_meta, explicit_mm=12.5) == (12.5, "flag:start_anchor_offset_mm")
+        and resolve_start_anchor_offset(legacy_meta, disabled=True)
+        == (0.0, "flag:no_start_anchor_offset"),
+        "override explicito no respeta metadatos",
+    )
+    check(
+        "d21.metadata_start_frame",
+        metadata_start_frame(new_meta) == "start_mark"
+        and metadata_start_frame(legacy_meta) == "legacy",
+        f"{metadata_start_frame(new_meta)} {metadata_start_frame(legacy_meta)}",
+    )
+    new_metrics = analyze(
+        rows_window,
+        track,
+        projector,
+        ArrayGeometry(),
+        2000.0,
+        start_anchor_offset_mm=new_offset,
+        start_anchor_source=new_source,
+        start_frame=metadata_start_frame(new_meta),
+    )
+    check(
+        "d21.metrics_propagate_frame",
+        new_metrics["start_anchor_offset_mm"] == 0.0
+        and new_metrics["start_anchor_offset_source"] == "metadata:frame=start_mark"
+        and new_metrics["start_frame"] == "start_mark",
+        str(
+            new_metrics.get("start_anchor_offset_mm"),
+            ) + " " + str(new_metrics.get("start_anchor_offset_source")),
     )
     check(
         "line.marks",
@@ -1754,7 +1995,12 @@ def _selftest(tmp: Path) -> int:
         for index in range(len(rows_window["line_offset"]))
     ]
     jitter_metrics = analyze(
-        rows_jitter, track, projector, ArrayGeometry(), 2000.0
+        rows_jitter,
+        track,
+        projector,
+        ArrayGeometry(),
+        2000.0,
+        start_anchor_offset_mm=0.0,
     )
     check(
         "line.jitter_polyline_inflated",
@@ -1781,7 +2027,12 @@ def _selftest(tmp: Path) -> int:
         for index in range(len(rows_window["y"]))
     ]
     wrong_metrics = analyze(
-        rows_wrong, track, projector, ArrayGeometry(), 2000.0
+        rows_wrong,
+        track,
+        projector,
+        ArrayGeometry(),
+        2000.0,
+        start_anchor_offset_mm=0.0,
     )
     wrong_checks, _, _ = d10_2_checks(wrong_metrics, track.lap_mm, 0.02)
     wrong_ok = all(wrong_checks.values())
@@ -1821,6 +2072,7 @@ def _selftest(tmp: Path) -> int:
         ArrayGeometry(),
         2000.0,
         line_frame=True,
+        start_anchor_offset_mm=0.0,
     )
     check("frame.mode", frame_metrics["end_frame"] == "line", frame_metrics["end_frame"])
     check(
@@ -2065,6 +2317,7 @@ def _selftest(tmp: Path) -> int:
             "first_curve_mm": 2000.0,
         },
         line_frame=True,
+        start_anchor_offset_mm=0.0,
     )
     check(
         "fit.a_winners",
@@ -2114,6 +2367,25 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
             "F4.3d2/M-2: evalua error_end tras quitar el lever del array "
             "(arm fuera); reporta el marco de pose aparte"
         ),
+    )
+    anchor_group = parser.add_mutually_exclusive_group()
+    anchor_group.add_argument(
+        "--start-anchor-offset-mm",
+        type=float,
+        default=None,
+        help=(
+            "offset de anclaje robot->SVG (mm): distancia longitudinal sensor "
+            "de marcas-eje (47 mm; el eje queda detras de la marca detectada), "
+            "anclado hacia atras desde START a lo largo de su tangente; afecta "
+            "a pose y linea por igual sin cambiar odometria/RTMAP crudos "
+            f"(defecto auto: 0 si # map,begin frame=start_mark/start_x=-47; "
+            f"{START_ANCHOR_OFFSET_MM:.1f} en capturas antiguas)"
+        ),
+    )
+    anchor_group.add_argument(
+        "--no-start-anchor-offset",
+        action="store_true",
+        help="desactiva el offset de anclaje START (equivalente a offset 0)",
     )
     parser.add_argument(
         "--array-concavity",
@@ -2192,6 +2464,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         data, meta = load_capture(Path(args.capture))
         capture = prepare_capture(data, meta)
         rows = window(capture)
+        anchor_offset, anchor_source = resolve_start_anchor_offset(
+            meta,
+            explicit_mm=args.start_anchor_offset_mm,
+            disabled=args.no_start_anchor_offset,
+        )
+        start_frame = metadata_start_frame(meta)
         geometry = ArrayGeometry(
             concavity=args.array_concavity,
             sign=args.array_sign,
@@ -2208,6 +2486,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             args.first_curve_mm,
             line_frame=args.line_frame,
             include_points=args.line_points,
+            start_anchor_offset_mm=anchor_offset,
+            start_anchor_source=anchor_source,
+            start_frame=start_frame,
         )
         fit = None
         if args.fit_array:
@@ -2222,6 +2503,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     "first_curve_mm": args.first_curve_mm,
                 },
                 line_frame=args.line_frame,
+                start_anchor_offset_mm=anchor_offset,
+                start_anchor_source=anchor_source,
+                start_frame=start_frame,
             )
     except (InstrumentError, CompareError) as error:
         print(f"F4.3d linea: FAIL ({error})", file=sys.stderr)
@@ -2254,6 +2538,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "metrics": metrics,
         "fit_array": fit,
         "end_frame": metrics["end_frame"],
+        "start_anchor_offset_mm": metrics["start_anchor_offset_mm"],
+        "start_anchor_offset_source": metrics["start_anchor_offset_source"],
+        "start_frame": metrics["start_frame"],
         "geometry_pass": metrics["geometry_pass"],
         "d33_pass": metrics["d33_pass"],
     }

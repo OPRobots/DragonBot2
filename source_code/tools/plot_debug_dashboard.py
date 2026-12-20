@@ -95,6 +95,7 @@ KIND_LABELS = {
     "control_debug": "Control debug",
     "odometry": "Odometría",
     "odometry_debug": "Odometría debug",
+    "ekf_input": "Entrada EKF 1 kHz",
     "macroarray": "Macroarray",
     "yaw_step": "Yaw step",
     "barometer": "Barómetro",
